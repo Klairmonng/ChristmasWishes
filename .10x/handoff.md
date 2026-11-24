@@ -1,22 +1,20 @@
-# Handoff — Strategy → Design (Phase 1 → 2)
+# Handoff — Design → Planning (Phase 2 → 3)
 
-**From:** CTO + Product Manager **To:** Principal Architect + Staff Engineer
+**From:** Principal Architect + Staff Engineer **To:** Engineering Manager + Senior Engineer
 **Feature slug:** `christmas-wishes`
-**Spec (source of truth):** `.10x/specs/2026-11-25-christmas-wishes-design.md`
+**Spec:** `.10x/specs/2026-11-25-christmas-wishes-design.md`
 
 ## Settled
-- Build verdict and stack: `decisions/cto/christmas-wishes.md`.
-- Requirements, priority tiers (P0/P1/P2, nothing cut) and user-owned inputs: `decisions/product-manager/christmas-wishes.md`.
-- Soft launch ≈ 5–6 Dec; deadline 15 Dec; spec §21 assumptions accepted.
+- ADR-001 Worker → Apps Script → Sheets with shared `core` + adapters and HMAC-signed RPC.
+- ADR-002 Local backend (Node) speaking the same RPC; Outbox; local admin page; fake clock.
+- ADR-003 Astro static site served by one Worker with static assets.
+- Components, data flow, failure modes: `decisions/architect/christmas-wishes.md`.
+- Repo layout and standards: `decisions/staff-engineer/christmas-wishes.md`.
 
-## Architect + Staff Engineer to do
-- ADRs: overall architecture (Worker → Apps Script → Sheets, shared `core` + adapters, signed RPC); local version design;
-  front-end stack and Cloudflare hosting form.
-- Component boundaries, failure modes, repo layout, coding standards.
+## EM + Senior Engineer to do
+- Tasks ≤ half a day, sequenced so the local version is usable first (≈ 30 Nov), then staging (≈ 3 Dec),
+  soft launch ≈ 5–6 Dec. Priority tiers in `decisions/product-manager/christmas-wishes.md`.
+- Flag user-owned steps (accounts, domain, data) with due dates.
 
-## Open research carried forward
-- SMS provider for Bulgaria (Brevo vs local gateway).
-- Worker → Apps Script redirect handling (spike in the first Apps Script task).
-
-## Dev machine
-Node v24.21.0, npm 10.5.2, git 2.40.0, cloudflared 2024.10.0. No Docker.
+## Open research
+- SMS provider for Bulgaria; Worker → Apps Script redirect (first Apps Script task).
