@@ -1,6 +1,6 @@
 # Status — Christmas Wishes
 
-**Current phase:** 3 — Planning complete (next: T1 scaffold)
+**Current phase:** 4 — Implementation in progress (M1 local version done; next: T13 Apps Script)
 **Feature slug:** `christmas-wishes`
 **Spec:** `.10x/specs/2026-11-25-christmas-wishes-design.md` (approved 2026-11-25)
 **Last updated:** 2026-11-25
@@ -22,7 +22,7 @@
 | 1 Strategy | Complete (2026-11-25) |
 | 2 Design (ADRs) | Complete (2026-11-25) — ADR-001..003 |
 | 3 Planning | Complete (2026-11-25) — T1..T20 |
-| 4 Implementation | Not started |
+| 4 Implementation | In progress — M1 done 2026-11-25 |
 | 5 Verification | Not started |
 | 6 Delivery | Not started |
 
@@ -30,18 +30,18 @@
 None.
 
 ## Tasks (details: decisions/engineering-manager/christmas-wishes.md)
-- [ ] T1 Scaffold monorepo
-- [ ] T2 core: types, validation, normalization
-- [ ] T3 core: rules, state machine, job
-- [ ] T4 core: email/SMS rendering
-- [ ] T5 local-backend: RPC, repo, Outbox, seed
-- [ ] T6 local-backend: admin page
-- [ ] T7 worker API
-- [ ] T8 web: shell, i18n, theme, content pages
-- [ ] T9 web: wishes + claim form
-- [ ] T10 web: confirm + status pages
-- [ ] T11 dev scripts + phone/tunnel guide
-- [ ] T12 tests (unit, concurrency, worker, e2e) → M1 local version
+- [x] T1 Scaffold monorepo
+- [x] T2 core: types, validation, normalization
+- [x] T3 core: rules, state machine, job
+- [x] T4 core: email/SMS rendering
+- [x] T5 local-backend: RPC, repo, Outbox, seed
+- [x] T6 local-backend: admin page
+- [x] T7 worker API
+- [x] T8 web: shell, i18n, theme, content pages
+- [x] T9 web: wishes + claim form
+- [x] T10 web: confirm + status pages
+- [x] T11 dev scripts + phone/tunnel guide
+- [x] T12 tests (unit, concurrency, worker, e2e) → M1 local version
 - [ ] T13 apps-script adapters + setup
 - [ ] T14 staging deploy → M2
 - [ ] T15 link previews + analytics (P1)
