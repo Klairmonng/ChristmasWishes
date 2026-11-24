@@ -1,20 +1,17 @@
-# Handoff — Design → Planning (Phase 2 → 3)
+# Handoff — Planning → Implementation (Phase 3 → 4)
 
-**From:** Principal Architect + Staff Engineer **To:** Engineering Manager + Senior Engineer
+**From:** Engineering Manager + Senior Engineer **To:** SDE (+ Senior Engineer, DBA)
 **Feature slug:** `christmas-wishes`
-**Spec:** `.10x/specs/2026-11-25-christmas-wishes-design.md`
+**Spec:** `.10x/specs/2026-11-25-christmas-wishes-design.md` · **ADRs:** 001, 002, 003
 
-## Settled
-- ADR-001 Worker → Apps Script → Sheets with shared `core` + adapters and HMAC-signed RPC.
-- ADR-002 Local backend (Node) speaking the same RPC; Outbox; local admin page; fake clock.
-- ADR-003 Astro static site served by one Worker with static assets.
-- Components, data flow, failure modes: `decisions/architect/christmas-wishes.md`.
-- Repo layout and standards: `decisions/staff-engineer/christmas-wishes.md`.
+## Start here
+Ordered tasks T1 → T20 in `decisions/engineering-manager/christmas-wishes.md`; per-task approach and tricky parts in
+`decisions/senior-engineer/christmas-wishes.md`; repo layout and standards in `decisions/staff-engineer/christmas-wishes.md`.
+First milestone: M1 local version (T1–T12) by 30 Nov — needs no accounts.
 
-## EM + Senior Engineer to do
-- Tasks ≤ half a day, sequenced so the local version is usable first (≈ 30 Nov), then staging (≈ 3 Dec),
-  soft launch ≈ 5–6 Dec. Priority tiers in `decisions/product-manager/christmas-wishes.md`.
-- Flag user-owned steps (accounts, domain, data) with due dates.
+## Waiting on the user (due dates in the EM file)
+Google, Cloudflare, Brevo, SMS accounts; domain; children data + consent; privacy controller details; MK review.
 
 ## Open research
-- SMS provider for Bulgaria; Worker → Apps Script redirect (first Apps Script task).
+- SMS provider for Bulgaria (T16).
+- Worker → Apps Script 302 redirect (start of T13).
