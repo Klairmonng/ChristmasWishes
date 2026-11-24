@@ -1,0 +1,19 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "christmas-wishes",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash"
+  },
+  "observability": { "enabled": true },
+  // Local defaults. Staging/production override these and set secrets with `wrangler secret put`.
+  "vars": {
+    "ENVIRONMENT": "local",
+    "BACKEND_URL": "http://127.0.0.1:8788/rpc",
+    // Cloudflare's official always-pass test site key.
+    "TURNSTILE_SITEKEY": "1x00000000000000000000AA"
+  }
+}

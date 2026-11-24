@@ -1,0 +1,4 @@
+# Local-only values. Copied to .dev.vars on first `npm run dev`. Never put real secrets here.
+BACKEND_SECRET=local-dev-secret
+# Cloudflare's official always-pass Turnstile test secret.
+TURNSTILE_SECRET=1x0000000000000000000000000000000AA
