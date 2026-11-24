@@ -1,0 +1,24 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import { DICTS, localePaths, type Lang } from '../../../i18n';
+
+export function getStaticPaths() {
+  return localePaths();
+}
+const { lang } = Astro.props as { lang: Lang };
+const t = DICTS[lang];
+---
+
+<Layout lang={lang} slug="confirm/" title={t.confirm.title} noindex>
+  <div class="layout-narrow">
+    <h1>{t.confirm.title}</h1>
+    <div class="card stack" id="confirm-box" aria-live="polite">
+      <p>{t.confirm.lead}</p>
+      <p><button class="btn" id="confirm-button" type="button" hidden>{t.confirm.button}</button></p>
+    </div>
+  </div>
+</Layout>
+
+<script>
+  import '../../../scripts/confirm';
+</script>

@@ -9,6 +9,7 @@
     "check": "astro check"
   },
   "dependencies": {
+    "@cw/core": "*",
     "@fontsource/caveat": "^5.3.0",
     "@fontsource/nunito": "^5.3.0",
     "astro": "^5.18.2"

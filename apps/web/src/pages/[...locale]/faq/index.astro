@@ -1,0 +1,30 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import { DICTS, href, localePaths, type Lang } from '../../../i18n';
+
+export function getStaticPaths() {
+  return localePaths();
+}
+const { lang } = Astro.props as { lang: Lang };
+const t = DICTS[lang];
+---
+
+<Layout lang={lang} slug="faq/" title={t.faq.title}>
+  <div class="layout-narrow faq">
+    <h1>{t.faq.title}</h1>
+    {
+      t.faq.items.map((item, i) => (
+        <details open={i === 0}>
+          <summary>{item.q}</summary>
+          <p>{item.a}</p>
+          {i === 1 && <p class="muted" id="budget-hint" />}
+        </details>
+      ))
+    }
+    <p class="section"><a class="btn" href={href(lang, 'wishes/')}>{t.home.ctaBottom}</a></p>
+  </div>
+</Layout>
+
+<script>
+  import '../../../scripts/fill';
+</script>

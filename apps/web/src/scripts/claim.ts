@@ -1,0 +1,226 @@
+import type { HandoffMode, PublicChild } from '@cw/core';
+import {
+  $,
+  api,
+  childName,
+  consentVersion,
+  date,
+  errorText,
+  fmt,
+  h,
+  lang,
+  link,
+  loadChildren,
+  quote,
+  randomKey,
+  t,
+  wishOf,
+  type StatusView,
+} from './client';
+
+declare global {
+  interface Window {
+    turnstile?: {
+      render(el: HTMLElement, opts: Record<string, unknown>): string;
+      reset(id?: string): void;
+    };
+  }
+}
+
+const code = new URLSearchParams(location.search).get('child')?.toUpperCase() ?? '';
+const form = $<HTMLFormElement>('#claim-form')!;
+const summary = $('#child-summary')!;
+const alertBox = $('#claim-alert')!;
+const submit = $<HTMLButtonElement>('#claim-submit')!;
+const success = $('#claim-success')!;
+const pickupFields = $('#pickup-fields')!;
+const handoffBox = $('#handoff-box')!;
+const dropoffInfo = $('#dropoff-info')!;
+
+const idempotencyKey = randomKey(); // same key for every retry from this page
+let turnstileToken = '';
+let widgetId: string | undefined;
+
+function showAlert(message: string, extra?: Node) {
+  alertBox.replaceChildren(message, ...(extra ? [' ', extra] : []));
+  alertBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function clearErrors() {
+  alertBox.replaceChildren();
+  for (const el of form.querySelectorAll('.field.has-error')) el.classList.remove('has-error');
+  for (const el of form.querySelectorAll('[data-error-for]')) el.textContent = '';
+}
+
+function fieldMessage(field: string, problem: string): string {
+  const fe = t.fieldErrors as Record<string, string>;
+  if (field === 'consent') return fe.consent!;
+  if (problem === 'too_long') return fe.too_long!;
+  if (problem === 'invalid' && fe[field]) return fe[field]!;
+  if (problem === 'invalid' && field === 'address') return fe.address!;
+  return problem === 'required' ? fe.required! : fe.invalid!;
+}
+
+function selectedMode(): HandoffMode {
+  return ((form.elements.namedItem('handoffMode') as RadioNodeList | null)?.value as HandoffMode) || 'pickup';
+}
+
+function updateMode() {
+  const mode = selectedMode();
+  pickupFields.hidden = mode !== 'pickup';
+  dropoffInfo.hidden = mode !== 'dropoff';
+}
+
+function loadTurnstile(siteKey: string) {
+  const mount = () => {
+    if (!window.turnstile) return;
+    widgetId = window.turnstile.render($('#turnstile')!, {
+      sitekey: siteKey,
+      action: 'claim',
+      language: lang === 'en' ? 'en' : lang === 'mk' ? 'mk' : 'bg',
+      callback: (token: string) => (turnstileToken = token),
+      'expired-callback': () => (turnstileToken = ''),
+      'error-callback': () => (turnstileToken = ''),
+    });
+  };
+  const s = document.createElement('script');
+  s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+  s.async = true;
+  s.addEventListener('load', mount);
+  document.head.append(s);
+}
+
+function renderSummary(c: PublicChild) {
+  summary.replaceChildren(
+    h('p', { class: 'muted' }, t.claim.chosen),
+    h(
+      'div',
+      { class: 'child-summary' },
+      h('h2', {}, childName(c)),
+      h('span', { class: 'muted' }, fmt(t.common.years, { age: c.age })),
+      h('span', { class: 'tag__code' }, c.code),
+    ),
+    h('p', { class: 'tag__wish' }, quote(wishOf(c.wish))),
+  );
+}
+
+loadChildren().then((r) => {
+  if (!r.ok) {
+    showAlert(errorText(r.error));
+    return;
+  }
+  const child = r.children.find((c) => c.code === code);
+  if (!r.campaign.open) {
+    summary.replaceChildren(h('p', { class: 'alert' }, t.errors.campaign_closed));
+    return;
+  }
+  if (!child || child.state !== 'available') {
+    summary.replaceChildren(h('p', { class: 'alert' }, t.claim.notFound), h('p', {}, h('a', { href: link('wishes/') }, t.claim.backToWishes)));
+    return;
+  }
+  renderSummary(child);
+
+  // Handoff choices (only shown when more than one mode is switched on).
+  const modes = r.campaign.handoffModes.length ? r.campaign.handoffModes : (['pickup'] as HandoffMode[]);
+  const radios = $('#handoff-options')!;
+  radios.replaceChildren(
+    ...modes.map((m, i) =>
+      h(
+        'label',
+        { class: 'choice' },
+        h('input', { type: 'radio', name: 'handoffMode', value: m, checked: i === 0 }),
+        h('span', {}, (t.claim.handoff as Record<string, string>)[m] ?? m),
+      ),
+    ),
+  );
+  handoffBox.hidden = modes.length < 2;
+  const place = r.campaign.dropoffLocation[lang] || r.campaign.dropoffLocation.bg;
+  dropoffInfo.textContent = place ? fmt(t.claim.dropoffAt, { place }) : '';
+
+  const muni = $<HTMLSelectElement>('#f-municipality')!;
+  for (const m of r.campaign.pickupMunicipalities) muni.append(h('option', { value: m }, m));
+
+  if (r.campaign.giftBudgetHint) $('#budget-hint')!.textContent = fmt(t.claim.budget, { hint: r.campaign.giftBudgetHint });
+
+  form.hidden = false;
+  updateMode();
+  loadTurnstile(r.turnstileSiteKey);
+});
+
+form.addEventListener('change', (e) => {
+  if ((e.target as HTMLInputElement).name === 'handoffMode') updateMode();
+});
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  clearErrors();
+  const fd = new FormData(form);
+  const value = (k: string) => String(fd.get(k) ?? '');
+  const body = {
+    childCode: code,
+    name: value('name'),
+    phone: value('phone'),
+    email: value('email'),
+    handoffMode: selectedMode(),
+    municipality: value('municipality'),
+    address: value('address'),
+    pickupWindow: value('pickupWindow'),
+    notes: value('notes'),
+    lang,
+    smsOptIn: fd.get('smsOptIn') === 'on',
+    consent: fd.get('consent') === 'on',
+    consentVersion,
+    idempotencyKey,
+    website: value('website'),
+    turnstileToken,
+  };
+
+  submit.disabled = true;
+  submit.textContent = t.claim.sending;
+  const res = await api<{ statusToken: string }>('/api/claims', body);
+  submit.disabled = false;
+  submit.textContent = t.claim.submit;
+
+  if (res.ok) {
+    form.hidden = true;
+    summary.hidden = true;
+    const statusHref = `${link('status/')}#${res.statusToken}`;
+    const st = await api<StatusView>('/api/status', { statusToken: res.statusToken });
+    const time = st.ok && st.confirmBy ? date(st.confirmBy, true) : '';
+    success.replaceChildren(
+      h('h2', {}, t.claim.successTitle),
+      h('p', {}, fmt(t.claim.successText, { email: body.email.trim(), time })),
+      h('p', { class: 'muted' }, t.claim.successSpam),
+      h('p', {}, h('a', { class: 'btn btn--ghost', href: statusHref }, t.claim.successStatus)),
+    );
+    success.hidden = false;
+    success.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+
+  if (res.error === 'validation' && res.fields) {
+    let first: HTMLElement | null = null;
+    for (const [field, problem] of Object.entries(res.fields)) {
+      const msg = $(`[data-error-for="${field}"]`, form);
+      if (msg) {
+        msg.textContent = fieldMessage(field, problem);
+        msg.closest('.field')?.classList.add('has-error');
+        first ??= msg.closest('.field');
+      }
+    }
+    showAlert(t.errors.validation);
+    first?.querySelector<HTMLElement>('input,select,textarea')?.focus();
+    return;
+  }
+
+  if (res.error === 'turnstile_failed' && window.turnstile) {
+    turnstileToken = '';
+    window.turnstile.reset(widgetId);
+  }
+  if (res.error === 'child_taken' || res.error === 'child_not_found' || res.error === 'campaign_closed') {
+    form.hidden = true;
+    showAlert(errorText(res.error), h('a', { href: link('wishes/') }, t.claim.backToWishes));
+    return;
+  }
+  showAlert(errorText(res.error));
+});

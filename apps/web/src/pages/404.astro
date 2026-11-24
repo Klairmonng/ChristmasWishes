@@ -1,0 +1,16 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { DICTS, href } from '../i18n';
+
+const t = DICTS.bg;
+const en = DICTS.en;
+---
+
+<Layout lang="bg" slug="" title={t.notFound.title} noindex>
+  <div class="layout-narrow card stack">
+    <h1>{t.notFound.title}</h1>
+    <p>{t.notFound.text}</p>
+    <p lang="en" class="muted">{en.notFound.title}. {en.notFound.text}</p>
+    <p><a class="btn" href={href('bg')}>{t.notFound.home}</a></p>
+  </div>
+</Layout>

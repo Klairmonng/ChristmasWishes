@@ -1,0 +1,107 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import { DICTS, href, localePaths, type Lang } from '../../../i18n';
+
+export function getStaticPaths() {
+  return localePaths();
+}
+const { lang } = Astro.props as { lang: Lang };
+const t = DICTS[lang];
+const c = t.claim;
+---
+
+<Layout lang={lang} slug="claim/" title={c.title} noindex>
+  <div class="layout-narrow stack">
+    <p><a href={href(lang, 'wishes/')}>{c.backToWishes}</a></p>
+    <h1>{c.title}</h1>
+    <div class="card" id="child-summary"><p class="muted">{t.common.loading}</p></div>
+    <p class="alert" id="claim-alert" role="alert"></p>
+
+    <form class="form card" id="claim-form" novalidate hidden>
+      <p class="muted">{c.lead}</p>
+
+      <div class="field">
+        <label for="f-name">{c.name}</label>
+        <input id="f-name" name="name" type="text" autocomplete="name" maxlength="80" required />
+        <p class="field__error" data-error-for="name"></p>
+      </div>
+
+      <div class="field">
+        <label for="f-phone">{c.phone}</label>
+        <input id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="32" required />
+        <p class="hint">{c.phoneHint}</p>
+        <p class="field__error" data-error-for="phone"></p>
+      </div>
+
+      <div class="field">
+        <label for="f-email">{c.email}</label>
+        <input id="f-email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" required />
+        <p class="hint">{c.emailHint}</p>
+        <p class="field__error" data-error-for="email"></p>
+      </div>
+
+      <fieldset class="field" id="handoff-box" hidden>
+        <legend>{c.handoffTitle}</legend>
+        <div id="handoff-options"></div>
+        <p class="field__error" data-error-for="handoffMode"></p>
+      </fieldset>
+      <p class="banner" id="dropoff-info" hidden></p>
+
+      <div id="pickup-fields" class="form">
+        <div class="field">
+          <label for="f-municipality">{c.municipality}</label>
+          <select id="f-municipality" name="municipality" required>
+            <option value="">{c.municipalityPlaceholder}</option>
+          </select>
+          <p class="field__error" data-error-for="municipality"></p>
+        </div>
+        <div class="field">
+          <label for="f-address">{c.address}</label>
+          <input id="f-address" name="address" type="text" autocomplete="street-address" maxlength="200" />
+          <p class="hint">{c.addressHint}</p>
+          <p class="field__error" data-error-for="address"></p>
+        </div>
+        <div class="field">
+          <label for="f-window">{c.pickupWindow}</label>
+          <select id="f-window" name="pickupWindow">
+            {Object.entries(c.pickupWindows).map(([v, label]) => <option value={v}>{label}</option>)}
+          </select>
+          <p class="field__error" data-error-for="pickupWindow"></p>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="f-notes">{c.notes}</label>
+        <textarea id="f-notes" name="notes" maxlength="500"></textarea>
+        <p class="hint">{c.notesHint}</p>
+        <p class="field__error" data-error-for="notes"></p>
+      </div>
+
+      <p class="muted" id="budget-hint"></p>
+
+      <label class="choice"><input type="checkbox" name="smsOptIn" /> <span>{c.sms}</span></label>
+
+      <div class="field">
+        <label class="choice">
+          <input type="checkbox" name="consent" required />
+          <span>{c.consentBefore}<a href={href(lang, 'privacy/')} target="_blank">{c.privacyLink}</a>{c.consentAfter}</span>
+        </label>
+        <p class="field__error" data-error-for="consent"></p>
+      </div>
+
+      <div class="hp" aria-hidden="true">
+        <label for="f-website">Website</label>
+        <input id="f-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+      </div>
+
+      <div id="turnstile"></div>
+      <p><button class="btn" id="claim-submit" type="submit">{c.submit}</button></p>
+    </form>
+
+    <div class="card success" id="claim-success" hidden aria-live="polite"></div>
+  </div>
+</Layout>
+
+<script>
+  import '../../../scripts/claim';
+</script>

@@ -1,0 +1,21 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import { DICTS, localePaths, type Lang } from '../../../i18n';
+
+export function getStaticPaths() {
+  return localePaths();
+}
+const { lang } = Astro.props as { lang: Lang };
+const t = DICTS[lang];
+---
+
+<Layout lang={lang} slug="status/" title={t.status.title} noindex>
+  <div class="layout-narrow">
+    <h1>{t.status.title}</h1>
+    <div class="card stack" id="status-root" aria-live="polite"><p class="muted">{t.common.loading}</p></div>
+  </div>
+</Layout>
+
+<script>
+  import '../../../scripts/status';
+</script>

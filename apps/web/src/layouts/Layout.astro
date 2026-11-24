@@ -1,0 +1,105 @@
+---
+import '@fontsource/caveat/700.css';
+import '@fontsource/nunito/400.css';
+import '@fontsource/nunito/700.css';
+import '@fontsource/nunito/800.css';
+import '../styles/global.css';
+import { CONSENT_VERSION } from '@cw/core';
+import { DICTS, LANGS, href, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+  /** Page path without language prefix, e.g. '' or 'wishes/' */
+  slug: string;
+  title?: string;
+  description?: string;
+  noindex?: boolean;
+}
+
+const { lang, slug, title, description, noindex = false } = Astro.props;
+const t = DICTS[lang];
+const pageTitle = title && title !== t.meta.siteName ? `${title} · ${t.meta.siteName}` : t.meta.title;
+const pageDescription = description ?? t.meta.description;
+const ogLocale = { bg: 'bg_BG', mk: 'mk_MK', en: 'en_GB' }[lang];
+const nav = [
+  { slug: '', label: t.nav.home },
+  { slug: 'wishes/', label: t.nav.wishes },
+  { slug: 'faq/', label: t.nav.faq },
+];
+// Client scripts read their texts from here (not inline JS, so the CSP can forbid inline scripts).
+const clientData = JSON.stringify({ lang, t, consentVersion: CONSENT_VERSION }).replace(/</g, '\\u003c');
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={pageDescription} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <meta name="theme-color" content="#C0392B" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={t.meta.siteName} />
+    <meta property="og:title" content={title ?? t.meta.title} />
+    <meta property="og:description" content={pageDescription} />
+    <meta property="og:locale" content={ogLocale} />
+    {LANGS.map((l) => <link rel="alternate" hreflang={l} href={href(l, slug)} />)}
+  </head>
+  <body data-slug={slug}>
+    <a class="skip" href="#main">{t.common.skip}</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href={href(lang)}>
+          <svg viewBox="0 0 64 64" aria-hidden="true"
+            ><rect x="8" y="26" width="48" height="32" rx="4" fill="#C0392B"></rect><rect x="4" y="18" width="56" height="12" rx="3" fill="#A93226"
+            ></rect><rect x="28" y="18" width="8" height="40" fill="#E8C07D"></rect><path
+              d="M32 18c-6-10-18-10-16-2 1 4 9 3 16 2zm0 0c6-10 18-10 16-2-1 4-9 3-16 2z"
+              fill="none"
+              stroke="#E8C07D"
+              stroke-width="4"
+              stroke-linejoin="round"></path></svg
+          >
+          {t.meta.siteName}
+        </a>
+        <nav class="nav" aria-label={t.meta.siteName}>
+          {nav.map((n) => <a href={href(lang, n.slug)} aria-current={n.slug === slug ? 'page' : undefined}>{n.label}</a>)}
+        </nav>
+        <div class="langs" role="group" aria-label={t.nav.language}>
+          {
+            LANGS.map((l) => (
+              <a href={href(l, slug)} hreflang={l} lang={l} data-lang-link={l} aria-current={l === lang ? 'true' : undefined}>
+                {l.toUpperCase()}
+              </a>
+            ))
+          }
+        </div>
+      </div>
+      <div class="wrap"><p class="banner" id="closed-banner" hidden>{t.common.closedBanner}</p></div>
+    </header>
+
+    <main id="main">
+      <div class="wrap">
+        <slot />
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div>
+          <p><strong>{t.meta.siteName}</strong> — {t.footer.tagline}</p>
+          <p class="muted">{t.footer.neverMoney}</p>
+        </div>
+        <div>
+          <p>{t.footer.contact}: <a data-fill="email-link" href="#">—</a></p>
+          <p><a href={href(lang, 'privacy/')}>{t.nav.privacy}</a> · <a href={href(lang, 'faq/')}>{t.nav.faq}</a></p>
+        </div>
+      </div>
+    </footer>
+    <script type="application/json" id="cw-data" is:inline set:html={clientData} />
+    <script>
+      import '../scripts/common';
+    </script>
+  </body>
+</html>

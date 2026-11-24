@@ -1,0 +1,32 @@
+---
+import { CONSENT_VERSION } from '@cw/core';
+import Layout from '../../../layouts/Layout.astro';
+import { DICTS, fmt, localePaths, splitPlaceholders, type Lang } from '../../../i18n';
+
+export function getStaticPaths() {
+  return localePaths();
+}
+const { lang } = Astro.props as { lang: Lang };
+const t = DICTS[lang];
+const fallback: Record<string, string> = { organizer: t.privacy.fallbackOrganizer, email: '—', deletionDate: '31.01.2027' };
+---
+
+<Layout lang={lang} slug="privacy/" title={t.privacy.title}>
+  <article class="layout-narrow prose card">
+    <h1>{t.privacy.title}</h1>
+    <p class="muted">{fmt(t.privacy.version, { version: CONSENT_VERSION })}</p>
+    <p>{t.privacy.intro}</p>
+    {
+      t.privacy.sections.map((s) => (
+        <section>
+          <h2>{s.h}</h2>
+          <p>{splitPlaceholders(s.p).map((part) => (part.key ? <span data-fill={part.key}>{fallback[part.key] ?? ''}</span> : part.text))}</p>
+        </section>
+      ))
+    }
+  </article>
+</Layout>
+
+<script>
+  import '../../../scripts/fill';
+</script>

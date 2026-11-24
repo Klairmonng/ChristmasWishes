@@ -1,0 +1,78 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { DICTS, href, localePaths, type Lang } from '../../i18n';
+
+export function getStaticPaths() {
+  return localePaths();
+}
+const { lang } = Astro.props as { lang: Lang };
+const t = DICTS[lang];
+---
+
+<Layout lang={lang} slug="">
+  <section class="hero">
+    <div>
+      <p class="kicker">{t.home.kicker}</p>
+      <h1>{t.home.title}</h1>
+      <p class="lead">{t.home.lead}</p>
+      <p><a class="btn" href={href(lang, 'wishes/')}>{t.home.cta}</a></p>
+      <div class="progress" id="progress" hidden>
+        <div class="progress__track" aria-hidden="true"><div class="progress__fill" id="progress-fill"></div></div>
+        <p id="progress-text" aria-live="polite"></p>
+        <p class="muted" id="progress-delivered"></p>
+      </div>
+      <p class="muted" id="deadline"></p>
+    </div>
+    <svg class="hero__art" viewBox="0 0 320 300" role="img" aria-hidden="true">
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M40 40 Q160 10 280 40" stroke="#a33024" stroke-width="3" stroke-dasharray="6 6"></path>
+        <g transform="rotate(-6 100 150)">
+          <path d="M96 52 v40" stroke="#a33024" stroke-width="3"></path>
+          <rect x="52" y="92" width="96" height="130" rx="12" fill="#fffbf2" stroke="#d6c3a5" stroke-width="3" stroke-dasharray="7 5"></rect>
+          <circle cx="100" cy="110" r="7" fill="#f3eadb" stroke="#d6c3a5" stroke-width="3"></circle>
+          <path d="M70 150 q30 -16 60 0 M70 172 q30 -12 54 0 M70 194 q20 -8 40 0" stroke="#66574b" stroke-width="3"></path>
+        </g>
+        <g transform="rotate(5 230 170)">
+          <path d="M226 40 v54" stroke="#a33024" stroke-width="3"></path>
+          <rect x="172" y="120" width="112" height="110" rx="8" fill="#c0392b"></rect>
+          <rect x="164" y="98" width="128" height="30" rx="6" fill="#a33024"></rect>
+          <rect x="220" y="98" width="16" height="132" fill="#e8c07d"></rect>
+          <path d="M228 98 c-14 -26 -46 -26 -40 -6 c4 12 26 8 40 6 z M228 98 c14 -26 46 -26 40 -6 c-4 12 -26 8 -40 6 z" stroke="#e8c07d" stroke-width="6"></path>
+        </g>
+        <path d="M30 262 l8 -14 l8 14 l-16 -8 h16 z" fill="#e8c07d"></path>
+        <path d="M290 250 l6 -10 l6 10 l-12 -6 h12 z" fill="#6b8f71"></path>
+      </g>
+    </svg>
+  </section>
+
+  <section class="section">
+    <h2>{t.home.howTitle}</h2>
+    <ol class="steps">
+      {
+        t.home.steps.map((s) => (
+          <li class="card">
+            <h3>{s.title}</h3>
+            <p>{s.text}</p>
+          </li>
+        ))
+      }
+    </ol>
+  </section>
+
+  <section class="section two-col">
+    <div class="card">
+      <h2>{t.home.whoTitle}</h2>
+      <p>{t.home.whoText}</p>
+    </div>
+    <div class="card">
+      <h2>{t.home.trustTitle}</h2>
+      <p>{t.home.trustText}</p>
+    </div>
+  </section>
+
+  <p class="section center"><a class="btn" href={href(lang, 'wishes/')}>{t.home.ctaBottom}</a></p>
+</Layout>
+
+<script>
+  import '../../scripts/home';
+</script>

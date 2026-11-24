@@ -1,0 +1,7 @@
+User-agent: *
+Disallow: /status/
+Disallow: /confirm/
+Disallow: /mk/status/
+Disallow: /mk/confirm/
+Disallow: /en/status/
+Disallow: /en/confirm/

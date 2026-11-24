@@ -1,0 +1,36 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import { DICTS, localePaths, type Lang } from '../../../i18n';
+
+export function getStaticPaths() {
+  return localePaths();
+}
+const { lang } = Astro.props as { lang: Lang };
+const t = DICTS[lang];
+---
+
+<Layout lang={lang} slug="wishes/" title={t.wishes.title}>
+  <h1>{t.wishes.title}</h1>
+  <p class="lead">{t.wishes.lead}</p>
+
+  <form class="filters" id="filters">
+    <label>
+      {t.wishes.filterAge}
+      <select id="f-age">
+        <option value="">{t.wishes.ageAll}</option>
+        {Object.entries(t.wishes.ages).map(([v, label]) => <option value={v}>{label}</option>)}
+      </select>
+    </label>
+    <label>
+      {t.wishes.filterCategory}
+      <select id="f-cat"><option value="">{t.wishes.categoryAll}</option></select>
+    </label>
+    <label class="check"><input type="checkbox" id="f-free" checked /> {t.wishes.onlyAvailable}</label>
+  </form>
+  <p class="muted" id="wishes-status" aria-live="polite">{t.common.loading}</p>
+  <div class="tags" id="tags"></div>
+</Layout>
+
+<script>
+  import '../../../scripts/wishes';
+</script>
