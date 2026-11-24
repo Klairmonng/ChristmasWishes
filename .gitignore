@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.astro/
+.wrangler/
+.local/
+.dev.vars
+.clasprc.json
+*.log
+test-results/
+playwright-report/

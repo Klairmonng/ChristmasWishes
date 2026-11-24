@@ -1,0 +1,108 @@
+import type { Catalog, EmailData } from './types';
+
+const budget = (d: EmailData) =>
+  d.budgetHint
+    ? `Ориентировъчна стойност на подаръка: ${d.budgetHint}. Моля, само нови играчки и вещи.`
+    : 'Моля, само нови играчки и вещи.';
+
+export const bg: Catalog = {
+  locale: 'bg-BG',
+  siteName: 'Коледни желания',
+  greeting: (name) => `Здравейте, ${name}!`,
+  signoff: ['С благодарност,', 'екипът на „Коледни желания“'],
+  footer: (host, email) =>
+    `Получавате този имейл, защото избрахте желание в ${host}.` + (email ? ` Въпроси: ${email}` : ''),
+  handoff: (d) => {
+    if (d.handoffMode === 'dropoff') return `Моля, донесете подаръка до ${d.deadline} на: ${d.dropoffLocation}.`;
+    if (d.handoffMode === 'courier')
+      return `Моля, изпратете подаръка до ${d.deadline} и въведете номера на пратката на страницата за статус.`;
+    return `Наш доброволец ще ви се обади, за да уговорите кога да вземе подаръка. Моля, подгответе го до ${d.deadline}.`;
+  },
+  email: {
+    reserved: (d) => ({
+      subject: `Потвърдете подаръка за ${d.childName}`,
+      paragraphs: [
+        `Благодарим, че избрахте желанието на ${d.childName} (${d.age} г.): „${d.wish}“.`,
+        `Желанието е запазено за вас до ${d.confirmBy}. Потвърдете с бутона по-долу, иначе то ще се освободи за друг дарител.`,
+      ],
+      button: { label: 'Потвърждавам подаръка', url: d.confirmUrl },
+      links: [{ label: 'Статус на дарението', url: d.statusUrl }],
+    }),
+    confirmed: (d) => ({
+      subject: `Благодарим! Подаръкът за ${d.childName} е потвърден`,
+      paragraphs: [
+        `Вие сте дарителят на ${d.childName} (${d.age} г.). Желание: „${d.wish}“.`,
+        `Код на подаръка: ${d.code}. Моля, напишете го на опаковката.`,
+        bg.handoff(d),
+        budget(d),
+        'Ако се наложи да се откажете, можете да го направите от страницата за статус.',
+      ],
+      button: { label: 'Статус на дарението', url: d.statusUrl },
+    }),
+    reminder: (d) => ({
+      subject: `Напомняне: подаръкът за ${d.childName} до ${d.deadline}`,
+      paragraphs: [
+        `Наближава крайният срок – ${d.deadline}.`,
+        bg.handoff(d),
+        `Не забравяйте кода на опаковката: ${d.code}.`,
+      ],
+      button: { label: 'Статус на дарението', url: d.statusUrl },
+    }),
+    shipped: (d) => ({
+      subject: `Получихме номера на пратката за ${d.childName}`,
+      paragraphs: [`Номер на пратката: ${d.trackingNumber}. Ще ви пишем, когато подаръкът пристигне при нас.`],
+      button: { label: 'Статус на дарението', url: d.statusUrl },
+    }),
+    collected: (d) => ({
+      subject: `Подаръкът за ${d.childName} е при нас`,
+      paragraphs: [`Благодарим! Подаръкът вече е при доброволците и скоро ще стигне до ${d.childName}.`],
+      button: { label: 'Статус на дарението', url: d.statusUrl },
+    }),
+    delivered: (d) => ({
+      subject: `${d.childName} получи вашия подарък 🎁`,
+      paragraphs: [
+        `Подаръкът беше предаден на ${d.childName}.`,
+        'Благодарим ви, че направихте Коледата на едно дете по-светла!',
+      ],
+      button: { label: 'Статус на дарението', url: d.statusUrl },
+    }),
+    expired: (d) => ({
+      subject: `Резервацията за ${d.childName} изтече`,
+      paragraphs: [
+        `Не получихме потвърждение навреме, затова желанието на ${d.childName} е освободено за друг дарител.`,
+        'Ако все още искате да помогнете, изберете желание отново.',
+      ],
+      button: { label: 'Към желанията', url: d.wishesUrl },
+    }),
+    cancelled: (d) => ({
+      subject: 'Дарението е отменено',
+      paragraphs: [
+        `Дарението за ${d.childName} е отменено и желанието отново е свободно.`,
+        'Благодарим ви за желанието да помогнете.',
+      ],
+      button: { label: 'Към желанията', url: d.wishesUrl },
+    }),
+    links: (d) => ({
+      subject: `Вашата връзка за дарението за ${d.childName}`,
+      paragraphs: ['Изпращаме ви отново връзката към вашето дарение.'],
+      button:
+        d.status === 'reserved'
+          ? { label: 'Потвърждавам подаръка', url: d.confirmUrl }
+          : { label: 'Статус на дарението', url: d.statusUrl },
+      links: d.status === 'reserved' ? [{ label: 'Статус на дарението', url: d.statusUrl }] : undefined,
+    }),
+  },
+  sms: {
+    confirmed: (name, code) => `Благодарим! Подаръкът за ${name} (${code}) е потвърден.`,
+    delivered: (name, code) => `${name} получи подаръка ви (${code}). Благодарим от сърце!`,
+  },
+};
+
+/** Organizer-facing messages (Bulgarian only, never contain donor data). */
+export const organizer = {
+  confirmedSubject: (code: string) => `Ново потвърдено дарение: ${code}`,
+  confirmedBody: (code: string) =>
+    `Дарението за ${code} е потвърдено. Данните на дарителя са в таблицата (раздел Claims).`,
+  digestSubject: (count: number) => `Коледни желания: ${count} грешки за последното денонощие`,
+  digestIntro: 'Следните събития се нуждаят от внимание (подробности в раздел Log):',
+};

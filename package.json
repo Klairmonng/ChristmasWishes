@@ -1,0 +1,21 @@
+{
+  "name": "christmas-wishes",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run build -w @cw/web && concurrently -k -n backend,worker,web -c yellow,blue,magenta \"npm run dev -w @cw/local-backend -- --site http://localhost:4321\" \"npm run dev -w @cw/worker\" \"npm run dev -w @cw/web\"",
+    "local": "npm run build -w @cw/web && concurrently -k -n backend,worker -c yellow,blue \"npm run dev -w @cw/local-backend -- --site http://localhost:8787\" \"npm run dev -w @cw/worker\"",
+    "build": "npm run build -w @cw/web",
+    "test": "vitest run",
+    "typecheck": "tsc -p packages/core && tsc -p apps/worker && tsc -p apps/local-backend && npm run check -w @cw/web"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}

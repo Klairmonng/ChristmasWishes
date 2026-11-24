@@ -1,0 +1,17 @@
+{
+  "name": "@cw/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "predev": "node -e \"const f=require('fs');if(!f.existsSync('.dev.vars'))f.copyFileSync('.dev.vars.example','.dev.vars')\"",
+    "dev": "wrangler dev --ip 0.0.0.0 --port 8787"
+  },
+  "dependencies": {
+    "@cw/core": "*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250101.0",
+    "wrangler": "^4.168.0"
+  }
+}
