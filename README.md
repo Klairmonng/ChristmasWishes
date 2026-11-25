@@ -1,64 +1,50 @@
 # Christmas Wishes
 
-People pick a child's Christmas wish and gift it — exactly one donor per child. Volunteers in the Blagoevgrad region
-collect the gifts and deliver them. Site in Bulgarian, Macedonian and English.
+A website where people choose a child's Christmas wish and buy the gift. Each child can have only one donor.
+Volunteers collect the gifts and bring them to the children in the Blagoevgrad region.
 
-Design: `.10x/specs/2026-11-25-christmas-wishes-design.md` · Decisions: `.10x/adrs/`
+The site is in Bulgarian, Macedonian and English.
 
-## Run it locally (no accounts needed)
+## Try it on your computer
 
-Requires Node 20+.
+You need [Node.js](https://nodejs.org) version 20 or newer.
 
-```powershell
-npm install
-npm run local
-```
+1. Open a terminal in this folder.
+2. The first time only, run:
+   ```powershell
+   npm install
+   ```
+3. Start the test version:
+   ```powershell
+   npm run local
+   ```
+4. Open the website: http://localhost:8787
+5. Open the admin page: http://127.0.0.1:8788/admin
 
-Then open:
+The test version uses 25 made-up children. It does not send real emails or SMS. You can read them in the
+Outbox on the admin page.
 
-| What | Address |
-|---|---|
-| The website | http://localhost:8787 |
-| Local admin (stands in for the Google Sheet) | http://127.0.0.1:8788/admin |
+On the admin page you can:
 
-Everything runs on your PC with 25 fictional children. Emails and SMS are **not sent** — they appear in the
-**Outbox** section of the admin page exactly as donors would receive them.
+- change the status of a donation, for example to "collected" or "delivered"
+- move the clock forward to test expired reservations and reminders
+- edit the children and the settings
+- reset all data
 
-In the admin page you can:
-- change a claim's status (same as organizers editing the Sheet) — the donor notification appears in the Outbox
-- tick "resend links", edit children and settings, close the campaign
-- move the clock forward (+25 hours tests reservation expiry; +3 days tests reminders)
-- simulate email/SMS failures, run the job now, reset all data
+To stop it, press Ctrl+C in the terminal.
 
-`npm run dev` does the same with live reload of the website on http://localhost:4321.
+## Try it on your phone
 
-### Test on your phone
-- **Same Wi-Fi:** open `http://<your PC's IP>:8787` on the phone (the `npm run local` output lists the addresses).
-  Windows may ask to allow Node/Wrangler through the firewall.
-- **Inside Facebook / Instagram / Viber / Messenger:** create a temporary public link and send it to yourself:
-
+- **Same Wi-Fi:** open `http://<your computer's IP address>:8787` on the phone. The terminal shows the address
+  after you start the test version.
+- **Inside Facebook, Instagram or Viber:** run the command below and open the link it prints. Anyone with the link
+  can open the site while it runs, so only use made-up data.
   ```powershell
   cloudflared tunnel --url http://localhost:8787
   ```
 
-  Use fake data only — anyone with the link can open it while the tunnel runs. Stop it with Ctrl+C.
+## For developers
 
-## Tests
-
-```powershell
-npm test
-```
-
-```powershell
-npm run typecheck
-```
-
-## Layout
-
-| Folder | What |
-|---|---|
-| `packages/core` | Shared rules: validation, one-donor-per-child lock logic, statuses, scheduled job, email/SMS texts |
-| `apps/web` | Astro static site (BG at `/`, `/mk/`, `/en/`) |
-| `apps/worker` | Cloudflare Worker: serves the site and the `/api` |
-| `apps/local-backend` | Local stand-in for Google Apps Script + Sheets, with the admin page and Outbox |
-| `apps/apps-script` | Production backend on Google Sheets (next milestone) |
+- Run the tests: `npm test`
+- Check the code: `npm run typecheck`
+- Plans and decisions: the `.10x` folder
