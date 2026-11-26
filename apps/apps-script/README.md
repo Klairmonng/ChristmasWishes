@@ -5,11 +5,11 @@ Sheet, which is also the organizers' admin panel. The Worker calls it with signe
 
 ## What it does
 - `doPost`: the Worker's signed calls (list children, claim, confirm, status, cancel, tracking, health).
-- `runJob`, every 5 minutes: fills empty child codes, expires old reservations, declines other offers once one is
+- `runJob`, every 5 minutes and right after organizers edit Claims, Children or Settings (`onSheetEdit`): fills empty child codes, expires old reservations, declines other offers once one is
   approved, sends emails and SMS, reminders, resent links, data deletion, the daily error digest, and updates the
   `state` column and the address dropdown in Children.
 - `setup`: creates or repairs the tabs (Children, Claims, Queue, Settings, Messages, Log), dropdowns, checkboxes,
-  warning-only protection and the job trigger. It never deletes data, so you can run it again at any time.
+  warning-only protection and the two triggers (every 5 minutes, and on edit). It never deletes data, so you can run it again at any time.
 - A "Коледни желания" menu in the Sheet: run the job now, fill child codes, sort Claims, set up the Sheet.
 
 ## First setup (staging or production)
