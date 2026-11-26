@@ -56,8 +56,30 @@ To stop it, press Ctrl+C in the terminal.
   cloudflared tunnel --url http://localhost:8787
   ```
 
+## The live version: Google Sheet
+
+In the live version the organizers work in a Google Sheet instead of the admin page. The Sheet has these tabs:
+
+- **Children:** one row per child. Leave the code empty and the script fills it in. A child is shown on the site
+  only when "published" and "guardian consent" are both ticked.
+- **Claims:** one row per offer, added by the script. Organizers change the status from a dropdown, write notes,
+  or tick "resend links" when a donor lost their link.
+- **Queue:** offers waiting for approval, by child, first one on top. To approve one, set its status to
+  "confirmed" in Claims.
+- **Settings:** the same settings as on the admin page, one per row, each with a short note.
+- **Messages:** the text of every email, in each language. Clear a row to go back to the built-in text.
+- **Log:** what the script did. Errors are emailed to the organizers once a day.
+
+The Sheet also gets a "Коледни желания" menu to run the checks now, fill in child codes, sort Claims, or repair the
+Sheet. The script checks for new statuses and sends emails every 5 minutes.
+
+How to connect a Sheet: [apps/apps-script/README.md](apps/apps-script/README.md). It needs a Google account.
+
 ## For developers
 
+- Parts: `packages/core` (rules), `apps/web` (site), `apps/worker` (Cloudflare Worker), `apps/local-backend`
+  (test version), `apps/apps-script` (live backend on the Google Sheet)
+- Build the Apps Script code: `npm run build -w @cw/apps-script`
 - Run the tests: `npm test`
 - Check the code: `npm run typecheck`
 - Plans and decisions: the `.10x` folder
