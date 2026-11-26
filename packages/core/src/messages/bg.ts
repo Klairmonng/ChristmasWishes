@@ -1,8 +1,9 @@
 import type { Catalog, EmailData } from './types';
+import { asSentence } from './util';
 
 const budget = (d: EmailData) =>
   d.budgetHint
-    ? `Ориентировъчна стойност на подаръка: ${d.budgetHint}. Моля, само нови играчки и вещи.`
+    ? `${asSentence(d.budgetHint)} Моля, само нови играчки и вещи.`
     : 'Моля, само нови играчки и вещи.';
 
 export const bg: Catalog = {
@@ -12,6 +13,7 @@ export const bg: Catalog = {
   signoff: ['С благодарност,', 'екипът на „Коледни желания“'],
   footer: (host, email) =>
     `Получавате този имейл, защото избрахте желание в ${host}.` + (email ? ` Въпроси: ${email}` : ''),
+  budget,
   handoff: (d) => {
     if (d.handoffMode === 'dropoff') return `Моля, донесете подаръка до ${d.deadline} на: ${d.dropoffLocation}.`;
     if (d.handoffMode === 'courier')
@@ -43,7 +45,7 @@ export const bg: Catalog = {
       subject: `Благодарим! Подаръкът за ${d.childName} е потвърден`,
       paragraphs: [
         `Вие сте дарителят на ${d.childName} (${d.age} г.). Желание: „${d.wish}“.`,
-        `Код на подаръка: ${d.code}. Моля, напишете го на опаковката.`,
+        `Моля, напишете върху опаковката: ${d.childName}, ${d.age} г., код ${d.code}.`,
         bg.handoff(d),
         budget(d),
         d.donorCancellation
@@ -57,7 +59,7 @@ export const bg: Catalog = {
       paragraphs: [
         `Наближава крайният срок – ${d.deadline}.`,
         bg.handoff(d),
-        `Не забравяйте кода на опаковката: ${d.code}.`,
+        `Не забравяйте да напишете върху опаковката: ${d.childName}, ${d.age} г., код ${d.code}.`,
       ],
       button: { label: 'Статус на дарението', url: d.statusUrl },
     }),

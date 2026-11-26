@@ -141,13 +141,12 @@
     "successTextApproval": "We sent an email to {email}. Press the button in it by {time} to confirm your email. Then the organizers will review your offer.",
     "successSpam": "Can't see it? Check your Spam and Promotions folders.",
     "successStatus": "Donation status",
-    "budget": "Suggested gift value: {hint}.",
     "optional": " (optional)",
     "emailHintUpdates": "We'll send you updates here.",
     "successPendingTitle": "Thank you! We received your offer",
     "successPendingText": "The organizers confirm every donor in person. If several people offered for this child, the first one has priority. We'll let you know when your gift is confirmed.",
     "successConfirmedTitle": "Thank you! You are the donor",
-    "successConfirmedText": "Your gift is confirmed. Write the code {code} on the package.",
+    "successConfirmedText": "Your gift is confirmed. Write this on the package: {label}.",
     "successSaveLink": "Save the link to your status page. It shows where your donation is.",
     "anotherWish": "Choose another wish"
   },
@@ -193,7 +192,8 @@
     "title": "Your donation",
     "giftFor": "Gift for",
     "code": "Gift code",
-    "codeHint": "Write the code {code} on the gift's package.",
+    "packageTitle": "Write this on the package",
+    "packageHint": "The child's name, age and gift code tell us which child the gift is for.",
     "steps": {
       "reserved": "Offer sent",
       "pending": "Organizer review",
@@ -238,7 +238,7 @@
       },
       {
         "q": "How should I wrap the gift?",
-        "a": "Wrap it and write the gift code (you'll find it in your email and on your status page) on the package. That's how we know which child it's for."
+        "a": "Wrap it and write the child's name, age and gift code on the package. You'll find them in your email and on your status page. That's how we know which child it's for."
       },
       {
         "q": "When and how will you collect the gift?",

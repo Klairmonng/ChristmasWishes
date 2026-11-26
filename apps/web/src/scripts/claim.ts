@@ -40,6 +40,7 @@ const dropoffInfo = $('#dropoff-info')!;
 const idempotencyKey = randomKey(); // same key for every retry from this page
 let turnstileToken = '';
 let organizerApproval = false;
+let chosen: PublicChild | undefined;
 let widgetId: string | undefined;
 
 function showAlert(message: string, extra?: Node) {
@@ -117,6 +118,11 @@ function applyFieldSettings(campaign: ChildrenView['campaign']) {
   $('#email-hint')!.textContent = campaign.emailConfirmation ? t.claim.emailHint : t.claim.emailHintUpdates;
 }
 
+/** What the donor writes on the package: child's name, age and gift code. */
+function packageLabel(): string {
+  return chosen ? `${childName(chosen)}, ${fmt(t.common.years, { age: chosen.age })}, ${code}` : code;
+}
+
 function renderSummary(c: PublicChild) {
   summary.replaceChildren(
     h('p', { class: 'muted' }, t.claim.chosen),
@@ -137,6 +143,7 @@ loadChildren().then((r) => {
     return;
   }
   const child = r.children.find((c) => c.code === code);
+  chosen = child;
   if (!r.campaign.open) {
     summary.replaceChildren(h('p', { class: 'alert' }, t.errors.campaign_closed));
     return;
@@ -167,7 +174,9 @@ loadChildren().then((r) => {
   const muni = $<HTMLSelectElement>('#f-municipality')!;
   for (const m of r.campaign.pickupMunicipalities) muni.append(h('option', { value: m }, m));
 
-  if (r.campaign.giftBudgetHint) $('#budget-hint')!.textContent = fmt(t.claim.budget, { hint: r.campaign.giftBudgetHint });
+  // Organizers write the budget hint themselves; it is empty when switched off.
+  const hint = r.campaign.giftBudgetHint[lang] || r.campaign.giftBudgetHint.bg;
+  if (hint) $('#budget-hint')!.textContent = hint;
 
   applyFieldSettings(r.campaign);
   organizerApproval = r.campaign.organizerApproval;
@@ -226,7 +235,7 @@ form.addEventListener('submit', async (e) => {
           ]
         : status === 'pending'
           ? [t.claim.successPendingTitle, t.claim.successPendingText]
-          : [t.claim.successConfirmedTitle, fmt(t.claim.successConfirmedText, { code })];
+          : [t.claim.successConfirmedTitle, fmt(t.claim.successConfirmedText, { label: packageLabel() })];
     const parts: Node[] = [h('h2', {}, title), h('p', {}, text)];
     if (status === 'reserved') parts.push(h('p', { class: 'muted' }, t.claim.successSpam));
     parts.push(

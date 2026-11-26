@@ -1,8 +1,9 @@
 import type { Catalog, EmailData } from './types';
+import { asSentence } from './util';
 
 const budget = (d: EmailData) =>
   d.budgetHint
-    ? `Suggested gift value: ${d.budgetHint}. New toys and items only, please.`
+    ? `${asSentence(d.budgetHint)} New toys and items only, please.`
     : 'New toys and items only, please.';
 
 export const en: Catalog = {
@@ -12,6 +13,7 @@ export const en: Catalog = {
   signoff: ['With thanks,', 'the Christmas Wishes team'],
   footer: (host, email) =>
     `You're receiving this email because you chose a wish on ${host}.` + (email ? ` Questions: ${email}` : ''),
+  budget,
   handoff: (d) => {
     if (d.handoffMode === 'dropoff') return `Please bring the gift by ${d.deadline} to: ${d.dropoffLocation}.`;
     if (d.handoffMode === 'courier')
@@ -43,7 +45,7 @@ export const en: Catalog = {
       subject: `Thank you! Your gift for ${d.childName} is confirmed`,
       paragraphs: [
         `You are ${d.childName}'s donor (age ${d.age}). Wish: "${d.wish}".`,
-        `Gift code: ${d.code}. Please write it on the package.`,
+        `Please write this on the package: ${d.childName}, age ${d.age}, gift code ${d.code}.`,
         en.handoff(d),
         budget(d),
         d.donorCancellation
@@ -54,7 +56,7 @@ export const en: Catalog = {
     }),
     reminder: (d) => ({
       subject: `Reminder: the gift for ${d.childName} by ${d.deadline}`,
-      paragraphs: [`The deadline is coming up: ${d.deadline}.`, en.handoff(d), `Remember the code on the package: ${d.code}.`],
+      paragraphs: [`The deadline is coming up: ${d.deadline}.`, en.handoff(d), `Remember to write on the package: ${d.childName}, age ${d.age}, gift code ${d.code}.`],
       button: { label: 'Donation status', url: d.statusUrl },
     }),
     shipped: (d) => ({

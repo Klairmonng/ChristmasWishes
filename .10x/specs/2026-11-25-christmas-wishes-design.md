@@ -7,7 +7,10 @@ child while they wait (queue sorted by date). Email confirmation is a setting. E
 to required, optional or off. Children get an internal `address` column and the gift type is set when the child is
 added. Child codes use a prefix from Settings and are numbered automatically. One donor may choose any number of
 children (`max_claims_per_donor` 0 = no limit, the default). Online cancellation by donors is a setting, off by
-default; the FAQ answer about cancelling shows only while it is on.
+default; the FAQ answer about cancelling shows only while it is on. Child addresses are picked from a list in
+Settings (`child_addresses`). The gift budget hint can be switched off and organizers write its full text. The status
+page and emails tell donors to write the child's name, age and gift code on the package. Organizers can rewrite the
+subject and text of every donor email in each language (`Messages` tab).
 
 ## 1. Summary
 A website for a volunteer group in the Blagoevgrad region (Bulgaria). People pick a child's Christmas wish and commit
@@ -99,7 +102,7 @@ Key properties:
 | `wish_mk`, `wish_en` | Optional; fall back to `wish_bg` |
 | `published` | Checkbox. A child is shown only when `published` and `guardian_consent` are both ticked |
 | `guardian_consent` | Checkbox; organizers collect consent offline |
-| `address` | Where organizers deliver the gift. Internal only: never sent to the site. Cleared on `data_deletion_date` |
+| `address` | Where organizers deliver the gift. Dropdown from `child_addresses` (Settings). Internal only: never sent to the site. Cleared on `data_deletion_date` |
 | `state` | Script-managed: available / taken / delivered |
 | `internal_notes` | Never leaves the Sheet |
 
@@ -139,17 +142,29 @@ Organizers approve an offer by setting its `status` to `confirmed` in `Claims`.
 | `pickup_municipalities` | The 14 municipalities of Blagoevgrad Province |
 | `dropoff_location_bg` / `_mk` / `_en` | Empty (drop-off is off) |
 | `sms_enabled` | TRUE (applies only to donors who opted in) |
-| `gift_budget_hint` | Text set by organizers, e.g. "€20–30" |
+| `gift_budget_hint_enabled` | TRUE. FALSE hides the hint on the form, in the FAQ and in the confirmation email |
+| `gift_budget_hint_bg` / `_mk` / `_en` | The full hint donors see, written by organizers, e.g. "Ориентировъчна стойност на подаръка: €20–30." MK/EN fall back to BG |
+| `child_addresses` | List of addresses for the `Children.address` dropdown (about 6 now). Internal only; cleared on `data_deletion_date` |
 | `data_deletion_date` | 2027-01-31 |
 | `organizer_public_email` | Contact address shown on the site |
 | `organizer_alert_email` | Where alerts and digests go |
+
+### `Messages` — organizers' own email texts (organizers edit)
+One row per email kind and language: `kind` (reserved, pending, confirmed, reminder, shipped, collected, delivered,
+expired, cancelled, declined, links), `lang` (bg/mk/en), `subject`, `body`. Setup fills every row with the built-in
+text. An empty cell means "use the built-in text". A blank line in `body` starts a new paragraph. Placeholders filled
+in when sending: `{name}`, `{child}`, `{age}`, `{wish}`, `{code}`, `{deadline}`, `{confirmBy}`, `{handoff}`,
+`{budget}`, `{dropoff}`, `{tracking}`, `{organizerEmail}`; unknown ones are sent as typed. The greeting, buttons,
+links, sign-off and footer are always added by the system, so links can't break. SMS texts stay fixed (70-character
+limit).
 
 ### `Log` — append-only
 `at`, `level`, `event`, `claim_id`, `detail`. Never contains donor personal data.
 
 ### Data rules
 - Children's surnames and institutions never enter the system. The child's address is stored in the internal
-  `address` column only (client request, 2026-11-26), never leaves the Sheet, and is cleared on `data_deletion_date`.
+  `address` column only (client request, 2026-11-26), picked from `child_addresses`, never leaves the Sheet, and is
+  cleared (with the list) on `data_deletion_date`.
 - A child is **taken** while it has a claim in `confirmed`, `shipped`, `collected` or `delivered`. With
   `organizer_approval` off, a `reserved` or `pending` claim also takes it. It is released when that claim becomes
   `cancelled`, `expired` or `declined`.
@@ -193,8 +208,8 @@ Rendered by `core` in the donor's language, sent from Apps Script through Brevo,
 |---|---|---|
 | `reserved` | "Confirm your gift": confirm button, status link, confirm-by time (text changes when organizers approve) | — |
 | `pending` | "We received your offer"; organizers confirm in person; first offer has priority | — |
-| `confirmed` | Thank you, gift code, wish, deadline, next steps, status link. Mentions online cancelling only when `donor_cancellation` is on; otherwise asks the donor to tell organizers if they can't give the gift | ✓ |
-| Reminder (`reminder_days_before_deadline` before the deadline, not yet collected) | Reminder | — |
+| `confirmed` | Thank you, wish, what to write on the package (child's name, age, gift code), deadline, next steps, budget hint (if on), status link. Mentions online cancelling only when `donor_cancellation` is on; otherwise asks the donor to tell organizers if they can't give the gift | ✓ |
+| Reminder (`reminder_days_before_deadline` before the deadline, not yet collected) | Reminder, with what to write on the package | — |
 | `shipped` | Tracking number received | — |
 | `collected` | "We have your gift" | — |
 | `delivered` | "<name> received your gift" | ✓ |
@@ -263,7 +278,7 @@ Validated in the Worker for fast feedback and again in the backend, which is aut
 | `/wishes/` | Gift-tag cards (first name, age, wish, code). Taken cards are stamped "Подарено ✓". A free card with waiting offers says so; free cards without offers come first. Filters: age group, category, available only |
 | `/claim/?child=CW-001` | Form (fields follow Settings), consent, SMS opt-in, Turnstile. Success screen depends on the first status: "check your email", "we received your offer", or "you are the donor" |
 | `/confirm/#<token>` | Child summary + "Confirm my gift" button |
-| `/status/#<token>` | Timeline, gift code to write on the package (once confirmed), pickup info, cancel button (when `donor_cancellation` is on), tracking entry (courier mode) |
+| `/status/#<token>` | Timeline, what to write on the package: child's name, age and gift code (once confirmed), pickup info, cancel button (when `donor_cancellation` is on), tracking entry (courier mode) |
 | `/faq/` | Gift guidance (budget hint, new toys only, wrap the gift and attach the code, how pickup works), contact. The "What if I change my mind?" answer is shown only when `donor_cancellation` is on |
 | `/privacy/` | Privacy notice |
 | 404 | Friendly not-found page |

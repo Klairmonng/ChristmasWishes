@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { handleRpc, tick } from '@cw/core';
-import { handleAdminPost, renderAdmin } from './admin';
+import { handleAdminPost, renderAdmin, renderEmailPreview } from './admin';
 import { localDeps, localSecurity } from './deps';
 import { FileStore } from './store';
 
@@ -53,6 +53,11 @@ export function startLocalBackend(opts: LocalBackendOptions & { port: number; ho
       if (req.method === 'GET' && (path === '/' || path === '/admin' || path === '/admin/')) {
         if (path === '/') return send(res, 302, '', 'text/plain', { Location: '/admin' });
         return send(res, 200, renderAdmin(store, deps), 'text/html; charset=utf-8');
+      }
+      const preview = path.match(/^\/admin\/email-preview\/([a-z_]+)\/([a-z]{2})$/);
+      if (req.method === 'GET' && preview) {
+        const html = renderEmailPreview(deps, preview[1]!, preview[2]!);
+        return html ? send(res, 200, html, 'text/html; charset=utf-8') : send(res, 404, 'not found', 'text/plain');
       }
       const outbox = path.match(/^\/admin\/outbox\/(\d+)$/);
       if (req.method === 'GET' && outbox) {

@@ -14,6 +14,7 @@ export interface EmailData {
   confirmBy: string;
   /** Formatted date */
   deadline: string;
+  /** Organizers' budget text in the donor's language; empty when switched off. */
   budgetHint: string;
   organizerEmail: string;
   handoffMode: HandoffMode;
@@ -56,6 +57,8 @@ export interface Catalog {
   footer(siteHost: string, organizerEmail: string): string;
   /** What the donor does next, depending on how the gift reaches the organizers. */
   handoff(d: EmailData): string;
+  /** The budget hint (if on) plus "new items only". */
+  budget(d: EmailData): string;
   email: Record<EmailKind, (d: EmailData) => EmailContent>;
   /** Each SMS must fit one Cyrillic segment (70 characters). */
   sms: {

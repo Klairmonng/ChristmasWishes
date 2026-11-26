@@ -1,10 +1,11 @@
 import type { Catalog, EmailData } from './types';
+import { asSentence } from './util';
 
 // Draft translation — needs review by a native Macedonian speaker before launch.
 
 const budget = (d: EmailData) =>
   d.budgetHint
-    ? `Ориентациона вредност на подарокот: ${d.budgetHint}. Ве молиме, само нови играчки и предмети.`
+    ? `${asSentence(d.budgetHint)} Ве молиме, само нови играчки и предмети.`
     : 'Ве молиме, само нови играчки и предмети.';
 
 export const mk: Catalog = {
@@ -14,6 +15,7 @@ export const mk: Catalog = {
   signoff: ['Со благодарност,', 'тимот на „Божиќни желби“'],
   footer: (host, email) =>
     `Го добивате овој имејл бидејќи избравте желба на ${host}.` + (email ? ` Прашања: ${email}` : ''),
+  budget,
   handoff: (d) => {
     if (d.handoffMode === 'dropoff') return `Ве молиме донесете го подарокот до ${d.deadline} на: ${d.dropoffLocation}.`;
     if (d.handoffMode === 'courier')
@@ -45,7 +47,7 @@ export const mk: Catalog = {
       subject: `Ви благодариме! Подарокот за ${d.childName} е потврден`,
       paragraphs: [
         `Вие сте дарителот на ${d.childName} (${d.age} год.). Желба: „${d.wish}“.`,
-        `Код на подарокот: ${d.code}. Ве молиме напишете го на пакувањето.`,
+        `Ве молиме напишете на пакувањето: ${d.childName}, ${d.age} год., код ${d.code}.`,
         mk.handoff(d),
         budget(d),
         d.donorCancellation
@@ -59,7 +61,7 @@ export const mk: Catalog = {
       paragraphs: [
         `Се приближува рокот – ${d.deadline}.`,
         mk.handoff(d),
-        `Не заборавајте го кодот на пакувањето: ${d.code}.`,
+        `Не заборавајте да напишете на пакувањето: ${d.childName}, ${d.age} год., код ${d.code}.`,
       ],
       button: { label: 'Статус на донацијата', url: d.statusUrl },
     }),

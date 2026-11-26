@@ -129,13 +129,29 @@ export interface Settings {
   pickupMunicipalities: string[];
   dropoffLocation: Localized;
   smsEnabled: boolean;
-  giftBudgetHint: string;
+  /** Show the gift budget hint on the form, in the FAQ and in the confirmation email. */
+  giftBudgetHintEnabled: boolean;
+  /** The budget hint exactly as donors see it, written by organizers (MK/EN fall back to BG). */
+  giftBudgetHint: Localized;
+  /** Addresses organizers pick from when adding a child. Internal only; cleared on the deletion date. */
+  childAddresses: string[];
+  /** Organizers' own email texts, keyed by `emailTextKey(kind, lang)`. Missing keys use the built-in text. */
+  emailTexts: Record<string, EmailText>;
   /** YYYY-MM-DD */
   dataDeletionDate: string;
   organizerName: string;
   organizerPublicEmail: string;
   organizerAlertEmail: string;
 }
+
+/** An email text written by organizers. Placeholders like {child} are filled in when the email is sent. */
+export interface EmailText {
+  subject: string;
+  /** Plain text; a blank line starts a new paragraph. */
+  body: string;
+}
+
+export const emailTextKey = (kind: string, lang: Lang) => `${kind}.${lang}`;
 
 export interface LogEntry {
   at: string;

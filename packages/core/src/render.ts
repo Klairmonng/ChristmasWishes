@@ -3,7 +3,7 @@ import { en } from './messages/en';
 import { mk } from './messages/mk';
 import type { Catalog, EmailContent, EmailData, EmailKind } from './messages/types';
 import { transliterate } from './normalize';
-import type { Child, Claim, Lang, Settings } from './types';
+import type { Child, Claim, EmailText, Lang, Settings } from './types';
 
 export const CATALOGS: Record<Lang, Catalog> = { bg, mk, en };
 export { organizer as ORGANIZER_MESSAGES };
@@ -68,7 +68,7 @@ export function buildEmailData(
     ...siteLinks(siteUrl, claim.lang, claim),
     confirmBy: formatDate(claim.expiresAt, cat.locale, true),
     deadline: formatDate(settings.deadline, cat.locale),
-    budgetHint: settings.giftBudgetHint,
+    budgetHint: settings.giftBudgetHintEnabled ? localized(settings.giftBudgetHint, claim.lang).trim() : '',
     organizerEmail: settings.organizerPublicEmail,
     handoffMode: claim.handoffMode,
     dropoffLocation: localized(settings.dropoffLocation, claim.lang),
@@ -83,7 +83,8 @@ const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 function layoutHtml(cat: Catalog, lang: Lang, content: EmailContent, data: EmailData): string {
-  const p = (text: string, style = '') => `<p style="margin:0 0 14px;line-height:1.5;${style}">${esc(text)}</p>`;
+  const p = (text: string, style = '') =>
+    `<p style="margin:0 0 14px;line-height:1.5;${style}">${esc(text).replace(/\n/g, '<br>')}</p>`;
   const button = content.button
     ? `<p style="margin:22px 0"><a href="${esc(content.button.url)}" style="display:inline-block;background:#C0392B;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px">${esc(content.button.label)}</a></p>`
     : '';
@@ -113,9 +114,100 @@ function layoutText(cat: Catalog, content: EmailContent, data: EmailData): strin
   return lines.join('\n');
 }
 
-export function renderEmail(kind: EmailKind, lang: Lang, data: EmailData) {
+/** Placeholders organizers can use in their own email texts. */
+export const EMAIL_PLACEHOLDERS: Record<string, string> = {
+  name: "donor's name",
+  child: "child's first name",
+  age: "child's age",
+  wish: "child's wish",
+  code: 'gift code',
+  deadline: 'deadline for the gift',
+  confirmBy: 'time limit for pressing the email link',
+  handoff: 'how the gift reaches the volunteers (pickup, drop-off or courier sentence)',
+  budget: 'budget hint (if switched on) and "new items only"',
+  dropoff: 'drop-off place',
+  tracking: 'courier tracking number',
+  organizerEmail: 'public contact email',
+};
+
+function placeholderValues(cat: Catalog, d: EmailData): Record<string, string> {
+  return {
+    name: d.donorName,
+    child: d.childName,
+    age: String(d.age),
+    wish: d.wish,
+    code: d.code,
+    deadline: d.deadline,
+    confirmBy: d.confirmBy,
+    handoff: cat.handoff(d),
+    budget: cat.budget(d),
+    dropoff: d.dropoffLocation,
+    tracking: d.trackingNumber,
+    organizerEmail: d.organizerEmail,
+  };
+}
+
+export const fillPlaceholders = (text: string, values: Record<string, string>) =>
+  text.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? values[key]! : match));
+
+/** Placeholders in a text that the system doesn't know (they would be sent as typed). */
+export const unknownPlaceholders = (text: string) =>
+  [...new Set([...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!))].filter((k) => !(k in EMAIL_PLACEHOLDERS));
+
+/**
+ * The built-in text of an email as an editable template: the same words with placeholders instead of
+ * the donor's and child's details. Texts that depend on Settings use the current Settings.
+ */
+export function defaultEmailText(kind: EmailKind, lang: Lang, settings: Settings): EmailText {
   const cat = CATALOGS[lang];
-  const content = cat.email[kind](data);
+  const tokens: EmailData = {
+    status: 'confirmed',
+    donorName: '{name}',
+    childName: '{child}',
+    age: '{age}' as unknown as number,
+    wish: '{wish}',
+    code: '{code}',
+    confirmUrl: '',
+    statusUrl: '',
+    wishesUrl: '',
+    confirmBy: '{confirmBy}',
+    deadline: '{deadline}',
+    budgetHint: '',
+    organizerEmail: '{organizerEmail}',
+    handoffMode: 'pickup',
+    dropoffLocation: '{dropoff}',
+    trackingNumber: '{tracking}',
+    siteHost: '',
+    organizerApproval: settings.organizerApproval,
+    donorCancellation: settings.donorCancellation,
+  };
+  const content = cat.email[kind](tokens);
+  const handoff = cat.handoff(tokens);
+  const budget = cat.budget(tokens);
+  const body = content.paragraphs.map((p) => (p === handoff ? '{handoff}' : p === budget ? '{budget}' : p)).join('\n\n');
+  return { subject: content.subject, body };
+}
+
+/**
+ * Renders a donor email. With `custom` (organizers' own text), its subject and paragraphs replace the
+ * built-in ones; the greeting, buttons, links, sign-off and footer always stay, so links can't break.
+ */
+export function renderEmail(kind: EmailKind, lang: Lang, data: EmailData, custom?: EmailText) {
+  const cat = CATALOGS[lang];
+  let content = cat.email[kind](data);
+  if (custom && (custom.subject.trim() || custom.body.trim())) {
+    const values = placeholderValues(cat, data);
+    const paragraphs = custom.body.trim()
+      ? fillPlaceholders(custom.body, values)
+          .split(/\n\s*\n/)
+          .map((part) => part.trim())
+          .filter(Boolean)
+      : content.paragraphs;
+    const subject = custom.subject.trim()
+      ? fillPlaceholders(custom.subject, values).replace(/\s+/g, ' ').trim()
+      : content.subject;
+    content = { ...content, subject, paragraphs };
+  }
   return { subject: content.subject, html: layoutHtml(cat, lang, content, data), text: layoutText(cat, content, data) };
 }
 

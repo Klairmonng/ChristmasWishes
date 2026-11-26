@@ -220,13 +220,16 @@ export function deleteDataIfDue(deps: Deps): number {
         addresses++;
       }
     }
-    if (count || addresses) {
+    // The address list in Settings holds the same data.
+    const list = deps.repo.getSettings().childAddresses.length;
+    if (list) deps.repo.updateSettings({ childAddresses: [] });
+    if (count || addresses || list) {
       deps.repo.setMeta('dataDeletedAt', at);
       deps.repo.log({
         at,
         level: 'info',
         event: 'data_deleted',
-        detail: `${count} claims anonymized, ${addresses} child addresses cleared`,
+        detail: `${count} claims anonymized, ${addresses} child addresses and ${list} listed addresses cleared`,
       });
     }
     return count;

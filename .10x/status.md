@@ -34,7 +34,11 @@ None.
   the system. Mitigations: internal column only, never sent to the site, cleared on the deletion date. Guardian consent
   should cover it.
 - T13 (Apps Script) must also: fill empty child codes from `child_code_prefix`, add the `Queue` view, read the new
-  Settings keys (`email_confirmation`, `organizer_approval`, `field_*`, `child_code_prefix`).
+  Settings keys (`email_confirmation`, `organizer_approval`, `field_*`, `child_code_prefix`, `donor_cancellation`,
+  `gift_budget_hint_enabled`, `gift_budget_hint_bg/_mk/_en`, `child_addresses`), and add Sheet dropdowns (data
+  validation) for `Children.address` from `child_addresses` and for `Children.category`, and create the `Messages`
+  tab (email texts) prefilled with the built-in texts via `defaultEmailText`.
+- In the live version the Google Sheet is the admin panel. The local admin page is only a stand-in for testing.
 
 ## Tasks (details: decisions/engineering-manager/christmas-wishes.md)
 - [x] T1 Scaffold monorepo

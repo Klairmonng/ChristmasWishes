@@ -1,4 +1,4 @@
-import { FIELD_MODES, FORM_FIELDS, type FormFields, type Settings } from './types';
+import { FIELD_MODES, FORM_FIELDS, type EmailText, type FormFields, type Localized, type Settings } from './types';
 
 /** The 14 municipalities of Blagoevgrad Province. */
 export const BLAGOEVGRAD_MUNICIPALITIES = [
@@ -42,7 +42,10 @@ export const DEFAULT_SETTINGS: Settings = {
   pickupMunicipalities: BLAGOEVGRAD_MUNICIPALITIES,
   dropoffLocation: { bg: '' },
   smsEnabled: true,
-  giftBudgetHint: '',
+  giftBudgetHintEnabled: true,
+  giftBudgetHint: { bg: '' },
+  childAddresses: [],
+  emailTexts: {},
   dataDeletionDate: '2027-01-31',
   organizerName: '',
   organizerPublicEmail: '',
@@ -73,9 +76,56 @@ export function resolveSettings(raw: Partial<Settings>): Settings {
   return {
     ...s,
     fields,
+    giftBudgetHint: budgetHint(raw.giftBudgetHint),
+    childAddresses: lines(raw.childAddresses),
+    emailTexts: emailTexts(raw.emailTexts),
     childCodePrefix: isCodePrefix(prefix) ? prefix : DEFAULT_SETTINGS.childCodePrefix,
     maxClaimsPerDonor: Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 0,
   };
+}
+
+/** Trimmed, non-empty, unique entries of a list setting. */
+function lines(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.map((v) => String(v ?? '').trim()).filter(Boolean))];
+}
+
+/**
+ * The budget hint used to be just a value such as "€20–30" that the site wrapped in a fixed sentence.
+ * Old values are turned into those sentences so donors keep seeing the same text.
+ */
+function budgetHint(value: unknown): Localized {
+  if (typeof value === 'string') {
+    const v = value.trim();
+    if (!v) return { bg: '' };
+    return {
+      bg: `Ориентировъчна стойност на подаръка: ${v}.`,
+      mk: `Ориентациона вредност на подарокот: ${v}.`,
+      en: `Suggested gift value: ${v}.`,
+    };
+  }
+  if (value && typeof value === 'object') {
+    const o = value as Partial<Localized>;
+    return { bg: String(o.bg ?? '').trim(), mk: String(o.mk ?? '').trim(), en: String(o.en ?? '').trim() };
+  }
+  return { bg: '' };
+}
+
+const EMAIL_TEXT_KEY = /^[a-z_]+\.(bg|mk|en)$/;
+const MAX_EMAIL_TEXT = 5000;
+
+/** Keeps well-formed, non-empty email texts; line endings become \n. */
+function emailTexts(value: unknown): Record<string, EmailText> {
+  const out: Record<string, EmailText> = {};
+  if (!value || typeof value !== 'object') return out;
+  for (const [key, v] of Object.entries(value as Record<string, unknown>)) {
+    if (!EMAIL_TEXT_KEY.test(key) || !v || typeof v !== 'object') continue;
+    const t = v as Partial<EmailText>;
+    const subject = String(t.subject ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    const body = String(t.body ?? '').replace(/\r\n?/g, '\n').trim().slice(0, MAX_EMAIL_TEXT);
+    if (subject || body) out[key] = { subject, body };
+  }
+  return out;
 }
 
 /** Email confirmation only works when the form asks for an email. */

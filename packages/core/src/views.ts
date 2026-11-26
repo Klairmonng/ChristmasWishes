@@ -37,7 +37,8 @@ export interface CampaignInfo {
   handoffModes: HandoffMode[];
   pickupMunicipalities: string[];
   dropoffLocation: { bg: string; mk: string; en: string };
-  giftBudgetHint: string;
+  /** Empty in every language when the hint is switched off. */
+  giftBudgetHint: { bg: string; mk: string; en: string };
   organizerName: string;
   organizerPublicEmail: string;
   maxClaimsPerDonor: number;
@@ -122,7 +123,7 @@ export function campaignInfo(s: Settings): CampaignInfo {
     handoffModes: s.handoffModes,
     pickupMunicipalities: s.pickupMunicipalities,
     dropoffLocation: all3(s.dropoffLocation),
-    giftBudgetHint: s.giftBudgetHint,
+    giftBudgetHint: s.giftBudgetHintEnabled ? all3(s.giftBudgetHint) : { bg: '', mk: '', en: '' },
     organizerName: s.organizerName,
     organizerPublicEmail: s.organizerPublicEmail,
     maxClaimsPerDonor: s.maxClaimsPerDonor,

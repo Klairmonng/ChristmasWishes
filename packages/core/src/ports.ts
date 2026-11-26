@@ -6,6 +6,7 @@ import type { Child, Claim, LogEntry, Settings } from './types';
  */
 export interface Repo {
   getSettings(): Settings;
+  updateSettings(patch: Partial<Settings>): void;
   listChildren(): Child[];
   updateChild(code: string, patch: Partial<Child>): void;
   listClaims(): Claim[];

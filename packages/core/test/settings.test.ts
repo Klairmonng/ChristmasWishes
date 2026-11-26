@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_FIELDS, DEFAULT_SETTINGS, nextChildCode, resolveSettings, validateClaimInput, type FormFields } from '../src';
-import { input } from './helpers';
+import {
+  createClaim,
+  DEFAULT_FIELDS,
+  DEFAULT_SETTINGS,
+  listChildren,
+  nextChildCode,
+  resolveSettings,
+  validateClaimInput,
+  type FormFields,
+  type Settings,
+} from '../src';
+import { input, makeDeps } from './helpers';
 
 describe('resolveSettings', () => {
   it('fills missing values from the defaults', () => {
@@ -16,6 +26,42 @@ describe('resolveSettings', () => {
     expect(s.childCodePrefix).toBe('CW');
     expect(resolveSettings({ childCodePrefix: ' bl ' }).childCodePrefix).toBe('BL');
     expect(resolveSettings({ fields: { phone: 'maybe' } as unknown as FormFields }).fields.phone).toBe('required');
+  });
+});
+
+describe('budget hint and address list settings', () => {
+  it('turns an old budget value into the sentences donors saw before', () => {
+    const s = resolveSettings({ giftBudgetHint: '€20–30' } as unknown as Partial<Settings>);
+    expect(s.giftBudgetHint.en).toBe('Suggested gift value: €20–30.');
+    expect(s.giftBudgetHint.bg).toBe('Ориентировъчна стойност на подаръка: €20–30.');
+    expect(resolveSettings({ giftBudgetHint: '' } as unknown as Partial<Settings>).giftBudgetHint.bg).toBe('');
+  });
+
+  it('cleans the address list', () => {
+    const s = resolveSettings({ childAddresses: [' с. Едно ', '', 'с. Едно', 'с. Две'] });
+    expect(s.childAddresses).toEqual(['с. Едно', 'с. Две']);
+    expect(resolveSettings({}).childAddresses).toEqual([]);
+  });
+
+  function confirmedEmail(settings: Partial<Settings>) {
+    const t = makeDeps({ emailConfirmation: false, ...settings });
+    const v = validateClaimInput(input({ lang: 'en' }), t.deps.repo.getSettings());
+    if (!v.ok) throw new Error(JSON.stringify(v));
+    createClaim(t.deps, v.value);
+    return { text: t.emails.find((e) => e.kind === 'confirmed')!.text, view: listChildren(t.deps).campaign };
+  }
+
+  it('shows the organizers\' own text in the email and on the site', () => {
+    const { text, view } = confirmedEmail({ giftBudgetHint: { bg: 'Около 25 евро', en: 'About 25 euros' } });
+    expect(text).toContain('About 25 euros. New toys and items only, please.');
+    expect(view.giftBudgetHint).toEqual({ bg: 'Около 25 евро', mk: 'Около 25 евро', en: 'About 25 euros' });
+  });
+
+  it('hides the hint everywhere when switched off', () => {
+    const { text, view } = confirmedEmail({ giftBudgetHintEnabled: false, giftBudgetHint: { bg: 'Около 25 евро' } });
+    expect(text).not.toContain('евро'); // the hint (EN falls back to the BG text)
+    expect(text).toContain('New toys and items only, please.');
+    expect(view.giftBudgetHint).toEqual({ bg: '', mk: '', en: '' });
   });
 });
 

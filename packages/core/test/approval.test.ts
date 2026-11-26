@@ -125,13 +125,25 @@ describe('email confirmation setting', () => {
 });
 
 describe('data deletion', () => {
-  it('clears children addresses on the deletion date', () => {
-    const t = makeDeps({ dataDeletionDate: '2026-12-02' });
+  it('clears children addresses and the address list on the deletion date', () => {
+    const t = makeDeps({ dataDeletionDate: '2026-12-02', childAddresses: ['с. Тест, ул. 1'] });
     t.data.children[0]!.address = 'с. Тест, ул. 1';
     tick(t.deps);
     expect(t.data.children[0]!.address).toBe('с. Тест, ул. 1');
     t.advance(DAY);
     tick(t.deps);
     expect(t.data.children[0]!.address).toBe('');
+    expect(t.data.settings.childAddresses).toEqual([]);
+  });
+});
+
+describe('package label', () => {
+  it('tells donors to write the child name, age and gift code on the package', () => {
+    const t = makeDeps({ emailConfirmation: false, deadline: '2026-12-03' });
+    claim(t.deps);
+    expect(t.emails.find((e) => e.kind === 'confirmed')!.text).toContain('Мария, 7 г., код CW-001');
+    t.advance(DAY); // inside the reminder window
+    tick(t.deps);
+    expect(t.emails.find((e) => e.kind === 'reminder')!.text).toContain('Мария, 7 г., код CW-001');
   });
 });

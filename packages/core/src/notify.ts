@@ -8,7 +8,7 @@ import {
   renderOrganizerPending,
   renderSms,
 } from './render';
-import { ENDED_STATUSES, type Claim, type ClaimStatus } from './types';
+import { emailTextKey, ENDED_STATUSES, type Claim, type ClaimStatus } from './types';
 
 export const MAX_NOTIFY_ATTEMPTS = 5;
 const SMS_STATUSES: readonly ClaimStatus[] = ['confirmed', 'delivered'];
@@ -35,7 +35,7 @@ export function sendClaimEmail(deps: Deps, claim: Claim, kind: EmailKind): void 
   const settings = deps.repo.getSettings();
   const child = deps.repo.listChildren().find((c) => c.code === claim.childCode);
   const data = buildEmailData(deps.siteUrl, claim, child, settings);
-  const email = renderEmail(kind, claim.lang, data);
+  const email = renderEmail(kind, claim.lang, data, settings.emailTexts[emailTextKey(kind, claim.lang)]);
   deps.mailer.send({ to: claim.email, kind, ...email });
 }
 

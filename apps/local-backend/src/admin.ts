@@ -18,6 +18,18 @@ import {
   type FieldMode,
   type FormField,
   type HandoffMode,
+  buildEmailData,
+  defaultEmailText,
+  EMAIL_KINDS,
+  EMAIL_PLACEHOLDERS,
+  emailTextKey,
+  isLang,
+  LANGS,
+  renderEmail,
+  unknownPlaceholders,
+  type EmailKind,
+  type Lang,
+  type Settings,
 } from '@cw/core';
 import type { FileStore } from './store';
 
@@ -41,6 +53,89 @@ const WAITING_LABEL: Partial<Record<ClaimStatus, string>> = {
   reserved: 'email not confirmed yet',
   pending: 'waiting for approval',
 };
+
+/** Address dropdown: the list from Settings, plus the child's current address if it is no longer listed. */
+function addressOptions(list: string[], current = ''): string {
+  const all = current && !list.includes(current) ? [...list, current] : list;
+  const options = all.map(
+    (a) =>
+      `<option value="${esc(a)}" ${a === current ? 'selected' : ''}>${esc(a)}${list.includes(a) ? '' : ' (not in the list)'}</option>`,
+  );
+  return `<option value="">–</option>${options.join('')}`;
+}
+
+/** Only addresses from the list (or the one already saved) are accepted, like a dropdown in the Sheet. */
+function pickAddress(value: string, list: string[], current?: string): string | undefined {
+  if (!value) return undefined;
+  return list.includes(value) || value === current ? value : current;
+}
+
+const EMAIL_LABELS: Record<EmailKind, string> = {
+  reserved: 'Confirm your email (link)',
+  pending: 'Offer received, waiting for approval',
+  confirmed: 'Gift confirmed',
+  reminder: 'Reminder before the deadline',
+  shipped: 'Tracking number received',
+  collected: 'Gift collected by volunteers',
+  delivered: 'Gift given to the child',
+  expired: 'Email link expired',
+  cancelled: 'Donation cancelled',
+  declined: 'Another donor was chosen',
+  links: 'Links sent again',
+};
+const LANG_NAMES: Record<Lang, string> = { bg: 'Bulgarian', mk: 'Macedonian', en: 'English' };
+
+/** Organizers' text, or the built-in one. An empty saved part means "use the built-in part". */
+function shownEmailText(s: Settings, kind: EmailKind, lang: Lang) {
+  const saved = s.emailTexts[emailTextKey(kind, lang)];
+  const builtIn = defaultEmailText(kind, lang, s);
+  return { saved: !!saved, subject: saved?.subject || builtIn.subject, body: saved?.body || builtIn.body };
+}
+
+function emailTextsSection(s: Settings): string {
+  const placeholders = Object.entries(EMAIL_PLACEHOLDERS)
+    .map(([k, v]) => `<code>{${k}}</code> ${esc(v)}`)
+    .join(' · ');
+  const kinds = EMAIL_KINDS.map((kind) => {
+    const edited = LANGS.filter((l) => s.emailTexts[emailTextKey(kind, l)]);
+    const fields = LANGS.map((lang) => {
+      const t = shownEmailText(s, kind, lang);
+      const unknown = unknownPlaceholders(`${t.subject} ${t.body}`);
+      return `<fieldset><legend>${LANG_NAMES[lang]} <span class="pill ${t.saved ? 'pending' : ''}">${t.saved ? 'edited' : 'built-in'}</span></legend>
+<label>Subject<input type="text" name="subject_${lang}" value="${esc(t.subject)}" maxlength="200"></label>
+<label>Text<textarea name="body_${lang}" rows="9">${esc(t.body)}</textarea></label>
+${unknown.length ? `<p class="warn">Unknown placeholder ${unknown.map((u) => `{${esc(u)}}`).join(', ')}: sent exactly as typed.</p>` : ''}
+<div class="row"><a href="/admin/email-preview/${kind}/${lang}" target="_blank">Preview</a>${t.saved ? `<label><input type="checkbox" name="reset_${lang}"> back to the built-in text</label>` : ''}</div>
+</fieldset>`;
+    }).join('');
+    return `<details><summary><b>${esc(EMAIL_LABELS[kind])}</b> <span class="muted">(${kind})</span>${edited.length ? ` <span class="pill pending">edited: ${edited.join(', ')}</span>` : ''}</summary>
+<form method="post" action="/admin/emails/${kind}"><div class="grid3">${fields}</div><p><button>Save</button></p></form></details>`;
+  }).join('\n');
+  return `<p class="muted">Change what donors read in each email, in each language. A blank line starts a new paragraph.
+The greeting, buttons, links, sign-off and footer are added automatically, so links always work.
+Placeholders are filled in when the email is sent: ${placeholders}</p>${kinds}`;
+}
+
+/** The email as a donor would get it, with sample details. */
+export function renderEmailPreview(deps: Deps, kind: string, lang: string): string | null {
+  if (!(EMAIL_KINDS as readonly string[]).includes(kind) || !isLang(lang)) return null;
+  const s = deps.repo.getSettings();
+  const child = deps.repo.listChildren()[0];
+  const now = deps.clock.now();
+  const sample = {
+    childCode: child?.code ?? 'CW-001',
+    status: kind === 'reserved' ? 'reserved' : 'confirmed',
+    handoffMode: s.handoffModes[0] ?? 'pickup',
+    donorName: lang === 'en' ? 'Ivan Petrov (sample)' : 'Иван Петров (пример)',
+    lang,
+    statusToken: 'preview',
+    confirmToken: 'preview',
+    expiresAt: new Date(now.getTime() + s.confirmWindowHours * 3_600_000).toISOString(),
+    trackingNumber: '1234567890',
+  } as unknown as Claim;
+  const data = buildEmailData(deps.siteUrl, sample, child, s);
+  return renderEmail(kind as EmailKind, lang, data, s.emailTexts[emailTextKey(kind, lang)]).html;
+}
 
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString('bg-BG', { timeZone: 'Europe/Sofia' }) : '');
 
@@ -67,6 +162,10 @@ fieldset{border:1px solid #e2d6c3;border-radius:6px;margin:10px 0;padding:8px 12
 .pending{background:#fff3b0}.declined{background:#eee}
 tr.group th{background:#f3eadb;font-weight:600}
 .first{color:#C0392B;font-weight:700}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.grid3 label{display:flex;flex-direction:column;gap:2px;margin-bottom:6px}
+details{border-top:1px solid #eee4d4;padding:6px 0}summary{cursor:pointer;padding:4px 0}
+.warn{color:#a33024;margin:4px 0}code{background:#f3eadb;padding:0 3px;border-radius:3px}
 `;
 
 export function renderAdmin(store: FileStore, deps: Deps): string {
@@ -90,7 +189,10 @@ export function renderAdmin(store: FileStore, deps: Deps): string {
 <label>Reminder days before deadline<input type="number" min="0" name="reminderDaysBeforeDeadline" value="${s.reminderDaysBeforeDeadline}"></label>
 <label>Handoff modes<span class="row">${HANDOFF_MODES.map((m) => `<span><input type="checkbox" name="handoffModes" value="${m}" ${s.handoffModes.includes(m) ? 'checked' : ''}> ${m}</span>`).join('')}</span></label>
 <label><span><input type="checkbox" name="smsEnabled" ${s.smsEnabled ? 'checked' : ''}> SMS enabled</span></label>
-<label>Gift budget hint<input type="text" name="giftBudgetHint" value="${esc(s.giftBudgetHint)}"></label>
+<label><span><input type="checkbox" name="giftBudgetHintEnabled" ${s.giftBudgetHintEnabled ? 'checked' : ''}> Show the gift budget hint</span><span class="muted">Shown on the form, in the FAQ and in the confirmation email, exactly as written below.</span></label>
+<label>Budget hint (BG)<input type="text" name="budgetBg" value="${esc(s.giftBudgetHint.bg)}" placeholder="Ориентировъчна стойност на подаръка: €20–30."></label>
+<label>Budget hint (MK)<input type="text" name="budgetMk" value="${esc(s.giftBudgetHint.mk ?? '')}" placeholder="empty = same as BG"></label>
+<label>Budget hint (EN)<input type="text" name="budgetEn" value="${esc(s.giftBudgetHint.en ?? '')}" placeholder="empty = same as BG"></label>
 <label>Data deletion date<input type="date" name="dataDeletionDate" value="${esc(s.dataDeletionDate)}"></label>
 <label>Organizer name (privacy notice)<input type="text" name="organizerName" value="${esc(s.organizerName)}"></label>
 <label>Public contact email<input type="email" name="organizerPublicEmail" value="${esc(s.organizerPublicEmail)}"></label>
@@ -99,6 +201,7 @@ export function renderAdmin(store: FileStore, deps: Deps): string {
 <label>Drop-off location MK<input type="text" name="dropoffMk" value="${esc(s.dropoffLocation.mk ?? '')}"></label>
 <label>Drop-off location EN<input type="text" name="dropoffEn" value="${esc(s.dropoffLocation.en ?? '')}"></label>
 <label>Pickup municipalities (one per line)<textarea name="pickupMunicipalities" rows="4">${esc(s.pickupMunicipalities.join('\n'))}</textarea></label>
+<label>Children's addresses (one per line)<textarea name="childAddresses" rows="4">${esc(s.childAddresses.join('\n'))}</textarea><span class="muted">The address dropdown for children. Internal only. Cleared on the data deletion date.</span></label>
 </div>
 <fieldset><legend>Donor form fields</legend><div class="grid">
 ${FORM_FIELDS.map((f) => `<label>${FIELD_LABELS[f]}<select name="field_${f}">${FIELD_MODES.map((m) => `<option value="${m}" ${s.fields[f] === m ? 'selected' : ''}>${m}</option>`).join('')}</select></label>`).join('\n')}
@@ -172,7 +275,7 @@ ${FORM_FIELDS.map((f) => `<label>${FIELD_LABELS[f]}<select name="field_${f}">${F
 <input type="text" name="wishMk" value="${esc(c.wish.mk ?? '')}" placeholder="MK" size="22">
 <input type="text" name="wishEn" value="${esc(c.wish.en ?? '')}" placeholder="EN" size="22">
 <label><input type="checkbox" name="published" ${c.published ? 'checked' : ''}> published</label>
-<input type="text" name="address" value="${esc(c.address ?? '')}" placeholder="address (internal)" size="24">
+<select name="address" title="address (internal)">${addressOptions(s.childAddresses, c.address ?? '')}</select>
 <label><input type="checkbox" name="guardianConsent" ${c.guardianConsent ? 'checked' : ''}> consent</label>
 <span class="pill">${childState(d.claims, c.code, s.organizerApproval)}</span>${waitingFor(d.claims, c.code).length ? ` <span class="pill pending">${waitingFor(d.claims, c.code).length} waiting</span>` : ''}
 <button class="secondary">Save</button></form></td></tr>`,
@@ -216,6 +319,7 @@ ${FORM_FIELDS.map((f) => `<label>${FIELD_LABELS[f]}<select name="field_${f}">${F
 <section id="outbox"><h2>Outbox — emails and SMS (${d.outbox.length})</h2><table><tr><th>Time</th><th>Channel</th><th>To</th><th>Kind</th><th>Message</th><th></th></tr>${outboxRows || '<tr><td colspan="6" class="muted">Nothing sent yet.</td></tr>'}</table></section>
 <section id="log"><h2>Warnings and errors</h2>${errors.length ? `<pre>${esc(errors.map((e) => `${fmt(e.at)}  ${e.level}  ${e.event}  ${e.claimId ?? ''}  ${e.detail ?? ''}`).join('\n'))}</pre>` : '<p class="muted">None.</p>'}</section>
 <section id="settings"><h2>Settings</h2>${settingsForm}</section>
+<section id="emails"><h2>Email texts</h2>${emailTextsSection(s)}</section>
 <section id="children"><h2>Children (${d.children.length})</h2><table>${childRows}</table>
 <form method="post" action="/admin/children" style="margin-top:14px"><fieldset><legend>Add child</legend><div class="grid">
 <label>Code<input type="text" name="code" placeholder="${esc(nextCode)}" size="10"><span class="muted">Leave empty to use ${esc(nextCode)}</span></label>
@@ -226,7 +330,7 @@ ${FORM_FIELDS.map((f) => `<label>${FIELD_LABELS[f]}<select name="field_${f}">${F
 <label>Wish (BG)<input type="text" name="wishBg" required></label>
 <label>Wish (MK)<input type="text" name="wishMk"></label>
 <label>Wish (EN)<input type="text" name="wishEn"></label>
-<label>Address (internal, for delivery)<input type="text" name="address"></label>
+<label>Address (internal, for delivery)<select name="address">${addressOptions(s.childAddresses)}</select>${s.childAddresses.length ? '' : '<span class="muted">Add addresses in Settings first.</span>'}</label>
 <label><span><input type="checkbox" name="published" checked> published</span></label>
 <label><span><input type="checkbox" name="guardianConsent"> guardian consent received</span></label>
 </div><p><button class="secondary">Add child</button></p></fieldset></form></section>
@@ -263,7 +367,9 @@ export function handleAdminPost(store: FileStore, deps: Deps, path: string, form
       reminderDaysBeforeDeadline: num('reminderDaysBeforeDeadline', d.settings.reminderDaysBeforeDeadline),
       handoffModes: (form.getAll('handoffModes') as HandoffMode[]).filter((m) => HANDOFF_MODES.includes(m)),
       smsEnabled: bool('smsEnabled'),
-      giftBudgetHint: str('giftBudgetHint'),
+      giftBudgetHintEnabled: bool('giftBudgetHintEnabled'),
+      giftBudgetHint: { bg: str('budgetBg'), mk: str('budgetMk'), en: str('budgetEn') },
+      childAddresses: str('childAddresses').split(/\r?\n/),
       dataDeletionDate: str('dataDeletionDate') || d.settings.dataDeletionDate,
       organizerName: str('organizerName'),
       organizerPublicEmail: str('organizerPublicEmail'),
@@ -297,7 +403,7 @@ export function handleAdminPost(store: FileStore, deps: Deps, path: string, form
         age: num('age', 0),
         category: CATEGORIES.includes(category) ? category : 'other',
         wish: { bg: str('wishBg'), mk: str('wishMk') || undefined, en: str('wishEn') || undefined },
-        address: str('address') || undefined,
+        address: pickAddress(str('address'), d.settings.childAddresses),
         published: bool('published'),
         guardianConsent: bool('guardianConsent'),
       });
@@ -316,7 +422,7 @@ export function handleAdminPost(store: FileStore, deps: Deps, path: string, form
       const cat = str('category') as Category;
       if (CATEGORIES.includes(cat)) child.category = cat;
       child.wish = { bg: str('wishBg') || child.wish.bg, mk: str('wishMk') || undefined, en: str('wishEn') || undefined };
-      child.address = str('address') || undefined;
+      child.address = pickAddress(str('address'), d.settings.childAddresses, child.address);
       child.published = bool('published');
       child.guardianConsent = bool('guardianConsent');
       store.save();
@@ -349,6 +455,31 @@ export function handleAdminPost(store: FileStore, deps: Deps, path: string, form
       tick(deps);
     }
     return 'claims';
+  }
+
+  const emailMatch = path.match(/^\/admin\/emails\/([a-z_]+)$/);
+  if (emailMatch && (EMAIL_KINDS as readonly string[]).includes(emailMatch[1]!)) {
+    const kind = emailMatch[1] as EmailKind;
+    const current = resolveSettings(d.settings);
+    const texts = { ...current.emailTexts };
+    for (const lang of LANGS) {
+      const key = emailTextKey(kind, lang);
+      if (bool(`reset_${lang}`)) {
+        delete texts[key];
+        continue;
+      }
+      if (!form.has(`subject_${lang}`)) continue;
+      // Only the parts that differ from the built-in text are saved, so the rest keeps following Settings.
+      const builtIn = defaultEmailText(kind, lang, current);
+      const subject = str(`subject_${lang}`).replace(/\s+/g, ' ');
+      const body = (form.get(`body_${lang}`) ?? '').replace(/\r\n?/g, '\n').trim();
+      const text = { subject: subject === builtIn.subject ? '' : subject, body: body === builtIn.body ? '' : body };
+      if (text.subject || text.body) texts[key] = text;
+      else delete texts[key];
+    }
+    d.settings = resolveSettings({ ...d.settings, emailTexts: texts });
+    store.save();
+    return 'emails';
   }
 
   if (path === '/admin/clock') {

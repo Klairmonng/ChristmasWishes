@@ -75,9 +75,16 @@ function render(v: StatusView) {
   if (!ended) {
     // The code goes on the package, so show it only once the gift is confirmed (no buying while still waiting).
     if (v.status !== 'reserved' && v.status !== 'pending') {
+      // What the donor writes on the package: child's name, age and gift code.
       parts.push(
-        h('div', {}, h('p', { class: 'label' }, t.status.code), h('span', { class: 'big-code' }, v.childCode)),
-        h('p', { class: 'hint' }, fmt(t.status.codeHint, { code: v.childCode })),
+        h(
+          'div',
+          { class: 'package-label' },
+          h('p', { class: 'label' }, t.status.packageTitle),
+          child ? h('p', { class: 'package-label__child' }, `${childName(child)}, ${fmt(t.common.years, { age: child.age })}`) : null,
+          h('span', { class: 'big-code', 'aria-label': `${t.status.code}: ${v.childCode}` }, v.childCode),
+        ),
+        h('p', { class: 'hint' }, t.status.packageHint),
       );
     }
     parts.push(timeline);

@@ -30,7 +30,8 @@ On the admin page you can:
   Approving one tells the others that the child already has a donor.
 - change the status of a donation, for example to "collected" or "delivered"
 - move the clock forward to test expired reservations and reminders
-- add and edit children, including the gift type and the child's address (the address is never shown on the site)
+- add and edit children, including the gift type and the child's address. The address is picked from a list and
+  is never shown on the site.
 - change the settings, for example:
   - which form fields are required, optional or hidden
   - whether donors confirm with an email link
@@ -38,6 +39,9 @@ On the admin page you can:
   - whether donors can cancel online (off by default)
   - the most children one donor can choose (0 means no limit, the default)
   - the code prefix for new children (CW gives CW-001, CW-002 and so on)
+  - the list of children's addresses for the address dropdown
+  - the gift budget hint: on or off, and the text donors see
+- change the text of every email donors get, in each language, and preview it
 - reset all data
 
 To stop it, press Ctrl+C in the terminal.

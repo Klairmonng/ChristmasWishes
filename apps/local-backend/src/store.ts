@@ -18,17 +18,32 @@ export interface LocalData extends RepoData {
   outbox: OutboxEntry[];
 }
 
+// Made-up addresses for local testing only.
+const TEST_ADDRESSES = [
+  'Благоевград, ул. Тестова 1 (тест)',
+  'Симитли, ул. Примерна 2 (тест)',
+  'Разлог, ул. Измислена 3 (тест)',
+  'Петрич, ул. Тестова 4 (тест)',
+  'Сандански, ул. Примерна 5 (тест)',
+  'Гоце Делчев, ул. Измислена 6 (тест)',
+];
+
 export function freshData(): LocalData {
   return {
     settings: {
       ...DEFAULT_SETTINGS,
-      giftBudgetHint: '€20–30',
+      giftBudgetHint: {
+        bg: 'Ориентировъчна стойност на подаръка: €20–30.',
+        mk: 'Ориентациона вредност на подарокот: €20–30.',
+        en: 'Suggested gift value: €20–30.',
+      },
+      childAddresses: TEST_ADDRESSES,
       organizerName: 'Доброволци „Коледни желания“ (тест)',
       organizerPublicEmail: 'contact@example.org',
       organizerAlertEmail: 'organizers@example.org',
       dropoffLocation: { bg: 'Благоевград, пл. „Македония“ 1 (тест)', mk: 'Благоевград, пл. „Македонија“ 1 (тест)', en: 'Blagoevgrad, 1 Makedonia Sq. (test)' },
     },
-    children: seedChildren(),
+    children: seedChildren().map((c, i) => ({ ...c, address: TEST_ADDRESSES[i % TEST_ADDRESSES.length] })),
     claims: [],
     log: [],
     meta: {},

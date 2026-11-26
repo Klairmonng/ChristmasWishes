@@ -103,6 +103,7 @@ describe('local backend', () => {
 
   it('adds a child with gift type, address and the next code for the prefix', async () => {
     backend.store.data.settings.childCodePrefix = 'BL';
+    backend.store.data.settings.childAddresses = ['с. Тест 1', 'с. Тест 2'];
     const add = (o: Record<string, string>) =>
       fetch(`${base}/admin/children`, {
         method: 'POST',
@@ -116,8 +117,39 @@ describe('local backend', () => {
     const added = backend.store.data.children.slice(25);
     expect(added.map((c) => c.code)).toEqual(['BL-001', 'BL-002', 'BL-010', 'BL-011']);
     expect(added[0]).toMatchObject({ category: 'book', address: 'с. Тест 1', published: true, guardianConsent: false });
-    // The address never reaches the public list.
+    // Addresses come from the list in Settings, like a dropdown in the Sheet.
+    await add({ address: 'typed by hand' });
+    expect(backend.store.data.children.at(-1)!.address).toBeUndefined();
+    await fetch(`${base}/admin/children/BL-001`, {
+      method: 'POST',
+      body: new URLSearchParams({ firstName: 'Тест', age: '6', category: 'book', wishBg: 'Книжка', address: 'с. Тест 2' }),
+      redirect: 'manual',
+    });
+    expect(backend.store.data.children.find((c) => c.code === 'BL-001')!.address).toBe('с. Тест 2');
+    const html = await (await fetch(`${base}/admin`)).text();
+    expect(html).toContain('<option value="с. Тест 2" selected>');
+    // Neither the address nor the list reaches the public site.
     const r = await rpc('listChildren', {});
-    expect(JSON.stringify(r.value)).not.toContain('с. Тест 1');
+    expect(JSON.stringify(r.value)).not.toContain('с. Тест');
+  });
+
+  it('organizers edit an email text, preview it and go back to the built-in one', async () => {
+    const post = (body: Record<string, string>) =>
+      fetch(`${base}/admin/emails/confirmed`, { method: 'POST', body: new URLSearchParams(body), redirect: 'manual' });
+    const html = await (await fetch(`${base}/admin`)).text();
+    expect(html).toContain('Email texts');
+    expect(html).toContain('name="body_bg"');
+
+    await post({ subject_bg: 'Благодарим за {child}', body_bg: 'Нашият текст. Код {code}.' });
+    expect(backend.store.data.settings.emailTexts['confirmed.bg']).toEqual({
+      subject: 'Благодарим за {child}',
+      body: 'Нашият текст. Код {code}.',
+    });
+    const preview = await (await fetch(`${base}/admin/email-preview/confirmed/bg`)).text();
+    expect(preview).toContain('Нашият текст. Код CW-001.');
+
+    await post({ reset_bg: 'on' });
+    expect(backend.store.data.settings.emailTexts['confirmed.bg']).toBeUndefined();
+    expect((await fetch(`${base}/admin/email-preview/nope/bg`)).status).toBe(404);
   });
 });

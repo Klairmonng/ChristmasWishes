@@ -16,6 +16,10 @@ const MAX_LOG = 2000;
 export function createMemoryRepo(data: RepoData, onChange: () => void = () => {}): Repo {
   return {
     getSettings: () => resolveSettings(data.settings),
+    updateSettings(patch) {
+      Object.assign(data.settings, patch);
+      onChange();
+    },
     listChildren: () => data.children.map((c) => ({ ...c, wish: { ...c.wish } })),
     updateChild(code, patch) {
       const row = data.children.find((c) => c.code === code);
