@@ -3,7 +3,7 @@
 **Current phase:** 4 — Implementation in progress (M1 local version done; next: T13 Apps Script)
 **Feature slug:** `christmas-wishes`
 **Spec:** `.10x/specs/2026-11-25-christmas-wishes-design.md` (approved 2026-11-25)
-**Last updated:** 2026-11-25
+**Last updated:** 2026-11-26
 
 ## Key dates
 | Milestone | Date |
@@ -29,6 +29,13 @@
 ## Blockers
 None.
 
+## Notes
+- 2026-11-26: the client asked to store children's addresses. This reverses the earlier rule that addresses never enter
+  the system. Mitigations: internal column only, never sent to the site, cleared on the deletion date. Guardian consent
+  should cover it.
+- T13 (Apps Script) must also: fill empty child codes from `child_code_prefix`, add the `Queue` view, read the new
+  Settings keys (`email_confirmation`, `organizer_approval`, `field_*`, `child_code_prefix`).
+
 ## Tasks (details: decisions/engineering-manager/christmas-wishes.md)
 - [x] T1 Scaffold monorepo
 - [x] T2 core: types, validation, normalization
@@ -42,6 +49,7 @@ None.
 - [x] T10 web: confirm + status pages
 - [x] T11 dev scripts + phone/tunnel guide
 - [x] T12 tests (unit, concurrency, worker, e2e) → M1 local version
+- [x] T12b client feedback (2026-11-26): organizer approval queue, email-confirmation setting, field toggles, child address + gift type on add, code prefix with auto-numbering, no per-donor limit by default, donor-cancellation setting (off; FAQ answer hidden while off)
 - [ ] T13 apps-script adapters + setup
 - [ ] T14 staging deploy → M2
 - [ ] T15 link previews + analytics (P1)

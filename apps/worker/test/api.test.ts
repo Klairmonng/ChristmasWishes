@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { tick } from '@cw/core';
 import { startLocalBackend } from '../../local-backend/src/server';
 import { handleApi } from '../src/api';
 import type { Env, Runtime, SimpleCache } from '../src/env';
@@ -68,7 +69,7 @@ describe('worker API', () => {
     expect(body.turnstileSiteKey).toBe('site-key');
   });
 
-  it('full flow: claim → status → confirm → cancel blocked after collected', async () => {
+  it('full flow with organizer approval: offers queue up, approval declines the rest', async () => {
     const rt = runtime();
     const created = await call(rt, 'POST', '/api/claims', form());
     expect(created.status).toBe(201);
@@ -76,21 +77,88 @@ describe('worker API', () => {
 
     const status = (await (await call(rt, 'POST', '/api/status', { statusToken })).json()) as any;
     expect(status.status).toBe('reserved');
+    expect(status.steps).toEqual(['reserved', 'pending', 'confirmed', 'collected', 'delivered']);
     expect(JSON.stringify(status)).not.toContain('donor@example.com');
 
-    const again = await call(rt, 'POST', '/api/claims', form({ phone: '0899 111 222', email: 'b@example.com' }));
-    expect(again.status).toBe(409);
-    expect(((await again.json()) as any).error).toBe('child_taken');
+    // A second donor can still offer for the same child; the same donor can't offer twice.
+    const second = await call(rt, 'POST', '/api/claims', form({ phone: '0899 111 222', email: 'b@example.com' }));
+    expect(second.status).toBe(201);
+    const secondToken = ((await second.json()) as any).statusToken;
+    const twice = await call(rt, 'POST', '/api/claims', form());
+    expect(twice.status).toBe(409);
+    expect(((await twice.json()) as any).error).toBe('already_applied');
 
     const claim = backend.store.data.claims.find((c) => c.statusToken === statusToken)!;
     const confirmed = (await (await call(rt, 'POST', '/api/claims/confirm', { confirmToken: claim.confirmToken })).json()) as any;
-    expect(confirmed.status).toBe('confirmed');
+    expect(confirmed.status).toBe('pending');
     expect(confirmed.statusToken).toBe(statusToken);
 
+    // Organizer approves the first offer in the Sheet; the job declines the other one.
+    claim.status = 'confirmed';
+    tick(backend.deps);
+    const other = (await (await call(rt, 'POST', '/api/status', { statusToken: secondToken })).json()) as any;
+    expect(other.status).toBe('declined');
+    const list = (await (await call(runtime(), 'GET', '/api/children')).json()) as any;
+    expect(list.children.find((c: any) => c.code === 'CW-002').state).toBe('taken');
+
     claim.status = 'collected';
-    backend.store.data.claims.find((c) => c.id === claim.id)!.status = 'collected';
     const cancel = await call(rt, 'POST', '/api/claims/cancel', { statusToken });
     expect(cancel.status).toBe(409);
+  });
+
+  it('without organizer approval each child takes only one offer', async () => {
+    const s = backend.store.data.settings;
+    s.organizerApproval = false;
+    try {
+      const rt = runtime();
+      expect((await call(rt, 'POST', '/api/claims', form({ childCode: 'CW-007', phone: '0899 333 001', email: 'c1@example.com' }))).status).toBe(201);
+      const again = await call(rt, 'POST', '/api/claims', form({ childCode: 'CW-007', phone: '0899 333 444', email: 'c@example.com' }));
+      expect(again.status).toBe(409);
+      expect(((await again.json()) as any).error).toBe('child_taken');
+    } finally {
+      s.organizerApproval = true;
+    }
+  });
+
+  it('follows the field settings: email switched off skips the email link', async () => {
+    const s = backend.store.data.settings;
+    const before = s.fields;
+    s.fields = { ...before, email: 'off', notes: 'off' };
+    try {
+      const rt = runtime();
+      const list = (await (await call(rt, 'GET', '/api/children')).json()) as any;
+      expect(list.campaign.fields.email).toBe('off');
+      expect(list.campaign.emailConfirmation).toBe(false);
+      const res = await call(rt, 'POST', '/api/claims', form({ childCode: 'CW-008', email: '', phone: '0877 555 666' }));
+      expect(res.status).toBe(201);
+      const { statusToken } = (await res.json()) as any;
+      const st = (await (await call(rt, 'POST', '/api/status', { statusToken })).json()) as any;
+      expect(st.status).toBe('pending');
+      const claim = backend.store.data.claims.find((c) => c.statusToken === statusToken)!;
+      expect(claim.email).toBe('');
+      expect(claim.confirmToken).toBe('');
+    } finally {
+      s.fields = before;
+    }
+  });
+
+  it('drops cached settings when the backend requires a field the cache says is off', async () => {
+    const s = backend.store.data.settings;
+    const before = s.fields;
+    try {
+      const rt = runtime();
+      s.fields = { ...before, address: 'off' };
+      await call(rt, 'GET', '/api/children'); // cached with the address switched off
+      s.fields = before; // organizers switch it back on
+      const body = form({ childCode: 'CW-009', address: '', phone: '0899 555 001', email: 'e1@example.com' });
+      const res = await call(rt, 'POST', '/api/claims', body);
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as any).fields.address).toBe('required');
+      const list = (await (await call(rt, 'GET', '/api/children')).json()) as any;
+      expect(list.campaign.fields.address).toBe('required');
+    } finally {
+      s.fields = before;
+    }
   });
 
   it('returns field errors for invalid input', async () => {

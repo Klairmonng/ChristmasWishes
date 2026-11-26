@@ -23,10 +23,21 @@ export const en: Catalog = {
       subject: `Please confirm your gift for ${d.childName}`,
       paragraphs: [
         `Thank you for choosing ${d.childName}'s wish (age ${d.age}): "${d.wish}".`,
-        `The wish is held for you until ${d.confirmBy}. Confirm with the button below, or it will be released for another donor.`,
+        d.organizerApproval
+          ? `Please confirm your email with the button below by ${d.confirmBy}. After that, the organizers will review your offer.`
+          : `The wish is held for you until ${d.confirmBy}. Confirm with the button below, or it will be released for another donor.`,
       ],
       button: { label: 'Confirm my gift', url: d.confirmUrl },
       links: [{ label: 'Donation status', url: d.statusUrl }],
+    }),
+    pending: (d) => ({
+      subject: `We received your offer for ${d.childName}`,
+      paragraphs: [
+        `Thank you for offering to make ${d.childName}'s wish come true (age ${d.age}): "${d.wish}".`,
+        'The organizers confirm every donor in person. We will email you as soon as your gift is confirmed.',
+        'If several people offered for the same child, the first one has priority.',
+      ],
+      button: { label: 'Donation status', url: d.statusUrl },
     }),
     confirmed: (d) => ({
       subject: `Thank you! Your gift for ${d.childName} is confirmed`,
@@ -35,7 +46,9 @@ export const en: Catalog = {
         `Gift code: ${d.code}. Please write it on the package.`,
         en.handoff(d),
         budget(d),
-        'If you need to cancel, you can do so from your status page.',
+        d.donorCancellation
+          ? 'If you need to cancel, you can do so from your status page.'
+          : "If you can't give the gift after all, please let us know as soon as possible.",
       ],
       button: { label: 'Donation status', url: d.statusUrl },
     }),
@@ -70,6 +83,14 @@ export const en: Catalog = {
     cancelled: (d) => ({
       subject: 'Your donation was cancelled',
       paragraphs: [`The donation for ${d.childName} is cancelled and the wish is open again.`, 'Thank you for wanting to help.'],
+      button: { label: 'See the wishes', url: d.wishesUrl },
+    }),
+    declined: (d) => ({
+      subject: `${d.childName}'s wish already has a donor`,
+      paragraphs: [
+        `Thank you for wanting to help! Another donor offered earlier and was confirmed for ${d.childName}.`,
+        'Other children are still waiting for a donor. You can choose another wish.',
+      ],
       button: { label: 'See the wishes', url: d.wishesUrl },
     }),
     links: (d) => ({

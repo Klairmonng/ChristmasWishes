@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { createMemoryRepo, DEFAULT_SETTINGS, type Repo, type RepoData } from '@cw/core';
+import { createMemoryRepo, DEFAULT_SETTINGS, resolveSettings, type Repo, type RepoData } from '@cw/core';
 import { seedChildren } from './seed';
 
 export interface OutboxEntry {
@@ -44,6 +44,8 @@ export class FileStore {
   constructor(private readonly file: string | null) {
     this.data = file && existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as LocalData) : freshData();
     this.data.outbox ??= [];
+    // Older data files miss newer settings.
+    this.data.settings = resolveSettings(this.data.settings);
     this.repo = createMemoryRepo(this.data, () => this.save());
     this.save();
   }

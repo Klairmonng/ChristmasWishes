@@ -20,6 +20,10 @@ export interface EmailData {
   dropoffLocation: string;
   trackingNumber: string;
   siteHost: string;
+  /** Organizers approve each offer by hand. */
+  organizerApproval: boolean;
+  /** Donors may cancel online from their status page. */
+  donorCancellation: boolean;
 }
 
 export interface EmailContent {
@@ -31,6 +35,7 @@ export interface EmailContent {
 
 export const EMAIL_KINDS = [
   'reserved',
+  'pending',
   'confirmed',
   'reminder',
   'shipped',
@@ -38,6 +43,7 @@ export const EMAIL_KINDS = [
   'delivered',
   'expired',
   'cancelled',
+  'declined',
   'links',
 ] as const;
 export type EmailKind = (typeof EMAIL_KINDS)[number];

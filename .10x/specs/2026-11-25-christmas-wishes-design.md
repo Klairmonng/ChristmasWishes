@@ -2,6 +2,13 @@
 
 **Date:** 2026-11-25 · **Status:** Design approved, awaiting spec review · **Feature slug:** `christmas-wishes`
 
+**Revision 2026-11-26 (client feedback):** organizers approve every offer by hand, and several donors may offer for one
+child while they wait (queue sorted by date). Email confirmation is a setting. Each donor form field can be switched
+to required, optional or off. Children get an internal `address` column and the gift type is set when the child is
+added. Child codes use a prefix from Settings and are numbered automatically. One donor may choose any number of
+children (`max_claims_per_donor` 0 = no limit, the default). Online cancellation by donors is a setting, off by
+default; the FAQ answer about cancelling shows only while it is on.
+
 ## 1. Summary
 A website for a volunteer group in the Blagoevgrad region (Bulgaria). People pick a child's Christmas wish and commit
 to gifting it. Each child can have exactly one donor. Organizers collect the gifts from donors and deliver them to the
@@ -32,7 +39,7 @@ trustworthy, and resist bots.
 
 ## 4. Scope
 **At launch**
-- Wish list with filters, claim form, one-donor-per-child lock, email confirmation, private status page with cancel
+- Wish list with filters, claim form, one-donor-per-child lock, email confirmation, private status page (cancel button when `donor_cancellation` is on)
 - Organizer admin in Google Sheets (children, claims, settings); status dropdowns trigger notifications
 - Email notifications in 3 languages; SMS on confirmation and delivery for donors who opt in
 - Expiry of unconfirmed reservations, reminder before the deadline, "resend links"
@@ -83,39 +90,50 @@ Key properties:
 ### `Children` — one row per child (organizers edit)
 | Column | Notes |
 |---|---|
-| `code` | Unique gift code, e.g. `CW-001`. Required |
+| `code` | Unique gift code, e.g. `CW-001`. Left empty, the script fills in the next free number for `child_code_prefix` |
 | `first_name` | Cyrillic. Required |
 | `first_name_latin` | Optional; shown on the English site, falls back to `first_name` |
 | `age` | Whole number. Required |
-| `category` | Dropdown: toy, book, creative, sport, clothing, other |
+| `category` | Gift type, set when the child is added. Dropdown: toy, book, creative, sport, clothing, other |
 | `wish_bg` | Required |
 | `wish_mk`, `wish_en` | Optional; fall back to `wish_bg` |
 | `published` | Checkbox. A child is shown only when `published` and `guardian_consent` are both ticked |
 | `guardian_consent` | Checkbox; organizers collect consent offline |
+| `address` | Where organizers deliver the gift. Internal only: never sent to the site. Cleared on `data_deletion_date` |
 | `state` | Script-managed: available / taken / delivered |
 | `internal_notes` | Never leaves the Sheet |
 
 ### `Claims` — one row per claim (script appends; organizers edit `status`, `organizer_notes`, `resend_links`)
 | Group | Columns |
 |---|---|
-| Identity | `claim_id`, `created_at`, `child_code`, `status` (dropdown), `handoff_mode` |
+| Identity | `claim_id`, `created_at`, `child_code`, `status` (dropdown), `handoff_mode`. The tab is sorted by `child_code`, then `created_at`, so the first donor for each child is on top |
 | Donor | `donor_name`, `phone` (E.164, stored as text), `email` (lower-case), `municipality`, `address`, `pickup_window`, `donor_notes`, `lang`, `sms_opt_in` |
 | Consent | `consent_at`, `consent_version` |
 | Tokens | `status_token`, `confirm_token`, `idempotency_key` (hidden, script-managed) |
-| Timeline | `expires_at`, `confirmed_at`, `shipped_at`, `collected_at`, `delivered_at`, `cancelled_at`, `expired_at` |
+| Timeline | `expires_at` (empty when there is no email link), `pending_at`, `confirmed_at`, `shipped_at`, `collected_at`, `delivered_at`, `cancelled_at`, `expired_at`, `declined_at` |
 | Courier | `courier`, `tracking_number` |
 | Notifications | `last_notified_status`, `notify_attempts`, `reminder_sent_at`, `resend_links` (checkbox) |
 | Admin | `organizer_notes`, `anonymized_at` |
 
 Script-managed columns get warning-only protection so organizers don't change them by accident.
 
+### `Queue` — read-only view (formula)
+Waiting offers (`reserved`, `pending`) grouped by child, oldest first:
+`=SORT(FILTER(Claims!A:Z, (Claims!D:D="pending")+(Claims!D:D="reserved")), <child_code col>, TRUE, <created_at col>, TRUE)`.
+Organizers approve an offer by setting its `status` to `confirmed` in `Claims`.
+
 ### `Settings` — key/value (organizers edit)
 | Key | Default |
 |---|---|
 | `campaign_open` | TRUE |
 | `deadline` | 2026-12-15 |
-| `max_claims_per_donor` | 1 |
-| `confirm_window_hours` | 24 |
+| `max_claims_per_donor` | 0 = no limit (client decision 2026-11-26: one donor may choose several children) |
+| `donor_cancellation` | FALSE. TRUE shows a cancel button on the status page and mentions it in the confirmation email and FAQ. FALSE: donors write to the organizers, who cancel in the Sheet |
+| `email_confirmation` | TRUE. Donors press a link in an email. FALSE: no link; the offer goes straight to approval, or is confirmed at once. Ignored when the email field is off |
+| `confirm_window_hours` | 24 (time to press the email link) |
+| `organizer_approval` | TRUE. Organizers approve each offer; several donors may offer for one child meanwhile. FALSE: first come, first served, one offer per child |
+| `field_phone`, `field_email`, `field_municipality`, `field_address`, `field_pickup_window`, `field_notes` | `required` / `optional` / `off`. Defaults: all required except notes (optional). Name and consent are always required. Phone and email can't both be off; the script turns phone back on |
+| `child_code_prefix` | `CW`. 1–6 Latin letters or digits, starting with a letter. Applies to new children only |
 | `reminder_days_before_deadline` | 3 |
 | `handoff_modes` | `pickup` (allowed values: pickup, dropoff, courier) |
 | `pickup_municipalities` | The 14 municipalities of Blagoevgrad Province |
@@ -130,23 +148,36 @@ Script-managed columns get warning-only protection so organizers don't change th
 `at`, `level`, `event`, `claim_id`, `detail`. Never contains donor personal data.
 
 ### Data rules
-- Children's real identities (surname, address, institution) never enter the system. Organizers map gift code → child offline.
-- A child is **taken** while it has a claim in `reserved`, `confirmed`, `shipped`, `collected` or `delivered`. It is
-  released when that claim becomes `cancelled` or `expired`.
-- A donor is identified by normalized phone **or** email. One donor may hold at most `max_claims_per_donor` active claims.
+- Children's surnames and institutions never enter the system. The child's address is stored in the internal
+  `address` column only (client request, 2026-11-26), never leaves the Sheet, and is cleared on `data_deletion_date`.
+- A child is **taken** while it has a claim in `confirmed`, `shipped`, `collected` or `delivered`. With
+  `organizer_approval` off, a `reserved` or `pending` claim also takes it. It is released when that claim becomes
+  `cancelled`, `expired` or `declined`.
+- With `organizer_approval` on, any number of donors may wait (`reserved`/`pending`) for one child. Once one is
+  confirmed, the job declines the rest and emails them. Two confirmed claims for one child log an error for the digest.
+- A donor is identified by normalized phone **or** email (empty values never match). With a
+  `max_claims_per_donor` above 0, one donor may hold at most that many active claims. Either way, one donor can offer
+  only once per child (`already_applied`).
 - Every donor-entered value is written as plain text. Values starting with `=`, `+`, `-`, `@`, tab or CR get a leading
   `'`. This blocks formula injection and keeps `+359…` numbers as text.
 
 ## 7. Claim lifecycle
-Happy path: `reserved → confirmed → shipped (courier mode only) → collected → delivered`
-Exits: `reserved → expired` when the confirm window passes; `reserved | confirmed → cancelled`.
+Happy path: `reserved → pending → confirmed → shipped (courier mode only) → collected → delivered`
+- `reserved` only when `email_confirmation` is on and the donor gave an email.
+- `pending` only when `organizer_approval` is on.
+- With both off, a new claim starts as `confirmed`.
+
+Exits: `reserved → expired` when the confirm window passes; `reserved | pending | confirmed → cancelled`;
+`reserved | pending → declined` when another donor is confirmed for the child.
 
 | Transition | Triggered by | Rules |
 |---|---|---|
-| → `reserved` | Donor submits the form | Campaign open; child published and available; donor under the limit; all checked inside the lock |
-| `reserved → confirmed` | Donor presses "Confirm my gift" | Within `confirm_window_hours` |
+| → first status | Donor submits the form | Campaign open; child published and not taken; donor under the limit and not already waiting for this child; all checked inside the lock |
+| `reserved → pending` / `confirmed` | Donor presses "Confirm my gift" | Within `confirm_window_hours`. `pending` when approval is on. `declined` if another donor was confirmed meanwhile |
+| `pending → confirmed` | Organizer (Sheet `status`, or Approve in the local admin) | Others waiting for the child become `declined` on the next job run |
+| `reserved / pending → declined` | 5-min job, or organizer | Another claim for the child is confirmed |
 | `reserved → expired` | 5-min job | Confirm window passed |
-| `reserved / confirmed → cancelled` | Donor (status page) or organizer (Sheet) | Donors can cancel online only while `reserved` or `confirmed`; later they contact organizers |
+| `reserved / pending / confirmed → cancelled` | Donor (status page) or organizer (Sheet) | Donors can cancel online only when `donor_cancellation` is on and only in these statuses; otherwise they contact organizers |
 | `confirmed → shipped` | Donor enters courier + tracking number | Courier mode only |
 | `confirmed / shipped → collected` | Organizer (Sheet) | — |
 | `collected → delivered` | Organizer (Sheet) | — |
@@ -160,18 +191,22 @@ Rendered by `core` in the donor's language, sent from Apps Script through Brevo,
 
 | Event | Email | SMS (donor opted in and `sms_enabled`) |
 |---|---|---|
-| `reserved` | "Confirm your gift": confirm button, status link, confirm-by time | — |
-| `confirmed` | Thank you, gift code, wish, deadline, next steps, status + cancel link | ✓ |
+| `reserved` | "Confirm your gift": confirm button, status link, confirm-by time (text changes when organizers approve) | — |
+| `pending` | "We received your offer"; organizers confirm in person; first offer has priority | — |
+| `confirmed` | Thank you, gift code, wish, deadline, next steps, status link. Mentions online cancelling only when `donor_cancellation` is on; otherwise asks the donor to tell organizers if they can't give the gift | ✓ |
 | Reminder (`reminder_days_before_deadline` before the deadline, not yet collected) | Reminder | — |
 | `shipped` | Tracking number received | — |
 | `collected` | "We have your gift" | — |
 | `delivered` | "<name> received your gift" | ✓ |
 | `expired` | Reservation expired, link to choose again | — |
 | `cancelled` | Cancellation confirmed / released by organizers | — |
+| `declined` | Another donor was confirmed first; link to choose another wish | — |
 | `resend_links` ticked | Status link (plus confirm link while still `reserved`) | — |
-| Organizers: a claim is confirmed | "New confirmed gift CW-001 — see the Sheet" (no donor data) | — |
+| Organizers: a new offer is `pending` | "New offer for CW-001 waiting for approval" (no donor data) | — |
+| Organizers: a claim is confirmed without approval | "New confirmed gift CW-001 — see the Sheet" (no donor data) | — |
 | Organizers: errors | Daily digest, only when the Log has errors | — |
 
+- Donors without an email (field off or left empty) get no emails; they follow the status page and SMS.
 - `reserved` and `confirmed` emails go out immediately during the request. The 5-min job is the safety net and also
   sends every organizer-triggered status. Rule: send whenever `status ≠ last_notified_status`, then record it. A status
   is never notified twice. Failures retry on the next run; after 5 attempts the job logs an error for the digest.
@@ -189,7 +224,7 @@ Rendered by `core` in the donor's language, sent from Apps Script through Brevo,
 | `POST /api/claims` | Create a claim | 201 `{statusToken}` · 400 validation · 403 campaign closed · 409 `child_taken` / `donor_limit` · 429 · 503 |
 | `POST /api/claims/confirm` | `{confirmToken}` | 200 `{statusToken, status}` · 404 · 410 expired |
 | `POST /api/status` | `{statusToken}` → child summary, status, timeline, handoff info, `canCancel` | 200 · 404 |
-| `POST /api/claims/cancel` | `{statusToken}` | 200 · 404 · 409 not cancellable |
+| `POST /api/claims/cancel` | `{statusToken}` | 200 · 404 · 409 not cancellable (also when `donor_cancellation` is off) |
 | `POST /api/claims/tracking` | `{statusToken, courier, trackingNumber}` (courier mode) | 200 · 404 · 409 |
 | `GET /api/health` | Worker + backend reachability | 200 / 503 |
 
@@ -211,12 +246,13 @@ The signature travels in the body because Apps Script can't read request headers
 | `name` | 2–80 characters: letters (Cyrillic/Latin), spaces, `-`, `'` |
 | `phone` | Valid number, Bulgarian by default; stored as E.164 |
 | `email` | Valid format, ≤ 254 characters, lower-cased |
+| Field settings | `off`: ignored and stored empty. `optional`: may be empty, checked when filled. If phone and email are both empty, both are flagged |
 | `municipality` | One of `pickup_municipalities` (pickup mode) |
 | `address` | 5–200 characters (pickup mode) |
 | `pickupWindow` | weekday evenings / weekend / any time — call me |
 | `notes` | ≤ 500 characters |
 | `consent` | Must be true; `consentVersion` recorded |
-| `childCode` | Matches `^[A-Z]{2,4}-\d{3,4}$` and exists |
+| `childCode` | Matches `^[A-Z][A-Z0-9]{0,5}-\d{1,5}$` and exists |
 
 Validated in the Worker for fast feedback and again in the backend, which is authoritative.
 
@@ -224,11 +260,11 @@ Validated in the Worker for fast feedback and again in the backend, which is aut
 | Path (BG at root; `/mk/…`, `/en/…`) | Content |
 |---|---|
 | `/` | Goal; how it works (Choose → Confirm → We collect and deliver); progress counter; deadline; who we are; "We never ask for money or card details" |
-| `/wishes/` | Gift-tag cards (first name, age, wish, code). Taken cards are stamped "Подарено ✓". Filters: age group, category, available only |
-| `/claim/?child=CW-001` | Form, consent, SMS opt-in, Turnstile. Success screen with status link and "check your email" |
+| `/wishes/` | Gift-tag cards (first name, age, wish, code). Taken cards are stamped "Подарено ✓". A free card with waiting offers says so; free cards without offers come first. Filters: age group, category, available only |
+| `/claim/?child=CW-001` | Form (fields follow Settings), consent, SMS opt-in, Turnstile. Success screen depends on the first status: "check your email", "we received your offer", or "you are the donor" |
 | `/confirm/#<token>` | Child summary + "Confirm my gift" button |
-| `/status/#<token>` | Timeline, gift code to write on the package, pickup info, cancel button, tracking entry (courier mode) |
-| `/faq/` | Gift guidance (budget hint, new toys only, wrap the gift and attach the code, how pickup works), contact |
+| `/status/#<token>` | Timeline, gift code to write on the package (once confirmed), pickup info, cancel button (when `donor_cancellation` is on), tracking entry (courier mode) |
+| `/faq/` | Gift guidance (budget hint, new toys only, wrap the gift and attach the code, how pickup works), contact. The "What if I change my mind?" answer is shown only when `donor_cancellation` is on |
 | `/privacy/` | Privacy notice |
 | 404 | Friendly not-found page |
 
@@ -257,7 +293,8 @@ Validated in the Worker for fast feedback and again in the backend, which is aut
 |---|---|
 | Two donors pick the same child | The lock serializes them; the second gets 409 `child_taken` → "Someone just chose Maria" + refreshed list |
 | Retry after a timeout | The same `idempotencyKey` returns the original result; no duplicate claim |
-| Donor already has a child | 409 `donor_limit`: "If you've already chosen a child, check your email." Reveals nothing about the other claim |
+| Donor reached the limit (only when `max_claims_per_donor` > 0) | 409 `donor_limit`. Reveals nothing about the other claims |
+| Same donor offers twice for one child | 409 `already_applied` |
 | Campaign closed while the form is open | 403 → closed message |
 | Backend down or lock timeout | 503 → "Please try again in a minute." Nothing is queued |
 | Turnstile fails | 400 → ask the donor to retry the check |
@@ -342,7 +379,7 @@ Validated in the Worker for fast feedback and again in the backend, which is aut
 | More children or regions | Add rows; extend `pickup_municipalities` |
 | Drop-off or courier | Enable in `handoff_modes` |
 | Automatic courier tracking | Add a `CourierTracker` adapter (Speedy API with a client account, Econt, or a tracking aggregator) |
-| More children per donor | Raise `max_claims_per_donor` |
+| Limit children per donor | Set `max_claims_per_donor` above 0 |
 | Viber | Add a notification channel adapter |
 | Much more traffic | Workers paid plan; `Repo` adapter for Cloudflare D1 (not planned for this campaign) |
 

@@ -454,6 +454,11 @@ main {
   font-size: 1.15rem;
   flex: 1;
 }
+.tag__waiting {
+  margin: -8px 0 12px;
+  color: var(--ink-soft, #6b5d52);
+  font-size: 0.9rem;
+}
 .tag .btn {
   width: 100%;
 }

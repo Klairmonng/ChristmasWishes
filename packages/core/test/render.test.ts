@@ -19,6 +19,8 @@ const data: EmailData = {
   dropoffLocation: '',
   trackingNumber: '',
   siteHost: 'x.org',
+  organizerApproval: true,
+  donorCancellation: true,
 };
 
 describe('renderEmail', () => {

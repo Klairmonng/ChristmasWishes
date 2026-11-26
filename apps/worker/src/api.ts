@@ -2,7 +2,7 @@ import { HTTP_STATUS, validateClaimInput, type ChildrenView, type ErrorCode, typ
 import type { Env, Runtime } from './env';
 import { callBackend } from './rpc-client';
 
-const CHILDREN_KEY = 'children-v1';
+const CHILDREN_KEY = 'children-v2';
 const CHILDREN_TTL = 30;
 const MAX_BODY = 10_000;
 
@@ -94,7 +94,8 @@ export async function handleApi(req: Request, env: Env, rt: Runtime): Promise<Re
         if (!input.ok) return fail(input.error, input.fields);
         if (!(await verifyTurnstile(env, rt, body.turnstileToken, ip))) return fail('turnstile_failed');
         const r = await callBackend<{ statusToken: string }>(env, rt, 'createClaim', { ...body, consent: body.consent === true });
-        if (r.ok || r.error === 'child_taken') await rt.cache.delete(CHILDREN_KEY);
+        // A backend validation error after ours passed means the cached settings are out of date.
+        if (r.ok || r.error === 'child_taken' || r.error === 'validation') await rt.cache.delete(CHILDREN_KEY);
         return r.ok ? json(201, { ok: true, statusToken: r.value.statusToken }) : fail(r.error, r.fields);
       }
       case '/api/claims/confirm':

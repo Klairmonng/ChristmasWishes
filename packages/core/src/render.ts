@@ -74,6 +74,8 @@ export function buildEmailData(
     dropoffLocation: localized(settings.dropoffLocation, claim.lang),
     trackingNumber: claim.trackingNumber ?? '',
     siteHost: host,
+    organizerApproval: settings.organizerApproval,
+    donorCancellation: settings.donorCancellation,
   };
 }
 
@@ -128,6 +130,11 @@ export function renderSms(kind: 'confirmed' | 'delivered', lang: Lang, childName
 export function renderOrganizerConfirmed(code: string) {
   const text = organizer.confirmedBody(code);
   return { subject: organizer.confirmedSubject(code), text, html: `<p>${esc(text)}</p>` };
+}
+
+export function renderOrganizerPending(code: string) {
+  const text = organizer.pendingBody(code);
+  return { subject: organizer.pendingSubject(code), text, html: `<p>${esc(text)}</p>` };
 }
 
 export function renderOrganizerDigest(events: { at: string; event: string; claimId?: string; detail?: string }[]) {

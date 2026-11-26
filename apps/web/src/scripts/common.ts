@@ -28,6 +28,11 @@ if (lang === 'bg' && location.pathname === '/' && !location.search && !location.
 
 loadChildren().then((r) => {
   if (!r.ok) return;
+  // Content that depends on a setting, e.g. the FAQ answer about cancelling online.
+  const flags: Record<string, boolean> = { donorCancellation: r.campaign.donorCancellation };
+  for (const el of document.querySelectorAll<HTMLElement>('[data-only-when]')) {
+    el.hidden = !flags[el.dataset.onlyWhen ?? ''];
+  }
   const banner = document.getElementById('closed-banner');
   if (banner && !r.campaign.open) banner.hidden = false;
   const email = r.campaign.organizerPublicEmail;

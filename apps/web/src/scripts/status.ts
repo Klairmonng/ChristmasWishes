@@ -9,18 +9,14 @@ const TRACKING_URL: Record<string, (n: string) => string> = {
   econt: (n) => `https://www.econt.com/services/track-shipment/${encodeURIComponent(n)}`,
 };
 
-function steps(v: StatusView): ClaimStatus[] {
-  return v.handoffMode === 'courier'
-    ? ['reserved', 'confirmed', 'shipped', 'collected', 'delivered']
-    : ['reserved', 'confirmed', 'collected', 'delivered'];
-}
-
 function nextText(v: StatusView): string {
   const n = t.status.next;
   const d = date(v.deadline);
   switch (v.status) {
     case 'reserved':
       return fmt(n.reserved, { time: v.confirmBy ? date(v.confirmBy, true) : '' });
+    case 'pending':
+      return n.pending;
     case 'confirmed': {
       const place = v.dropoffLocation[lang] || v.dropoffLocation.bg;
       if (v.handoffMode === 'dropoff') return fmt(n.confirmed_dropoff, { date: d, place });
@@ -37,14 +33,16 @@ function nextText(v: StatusView): string {
       return t.status.cancelledText;
     case 'expired':
       return t.status.expiredText;
+    case 'declined':
+      return t.status.declinedText;
   }
 }
 
 function render(v: StatusView) {
   const when = new Map(v.timeline.map((x) => [x.status, x.at]));
-  const order = steps(v);
+  const order: ClaimStatus[] = v.steps;
   const current = order.indexOf(v.status);
-  const ended = v.status === 'cancelled' || v.status === 'expired';
+  const ended = v.status === 'cancelled' || v.status === 'expired' || v.status === 'declined';
 
   const timeline = h(
     'ol',
@@ -75,11 +73,14 @@ function render(v: StatusView) {
   ];
 
   if (!ended) {
-    parts.push(
-      h('div', {}, h('p', { class: 'label' }, t.status.code), h('span', { class: 'big-code' }, v.childCode)),
-      h('p', { class: 'hint' }, fmt(t.status.codeHint, { code: v.childCode })),
-      timeline,
-    );
+    // The code goes on the package, so show it only once the gift is confirmed (no buying while still waiting).
+    if (v.status !== 'reserved' && v.status !== 'pending') {
+      parts.push(
+        h('div', {}, h('p', { class: 'label' }, t.status.code), h('span', { class: 'big-code' }, v.childCode)),
+        h('p', { class: 'hint' }, fmt(t.status.codeHint, { code: v.childCode })),
+      );
+    }
+    parts.push(timeline);
   } else {
     parts.push(h('p', {}, h('a', { class: 'btn', href: link('wishes/') }, t.status.wishesLink)));
   }

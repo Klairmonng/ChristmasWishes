@@ -1,4 +1,4 @@
-import type { HandoffMode, PublicChild } from '@cw/core';
+import type { ChildrenView, HandoffMode, PublicChild } from '@cw/core';
 import {
   $,
   api,
@@ -39,6 +39,7 @@ const dropoffInfo = $('#dropoff-info')!;
 
 const idempotencyKey = randomKey(); // same key for every retry from this page
 let turnstileToken = '';
+let organizerApproval = false;
 let widgetId: string | undefined;
 
 function showAlert(message: string, extra?: Node) {
@@ -88,6 +89,32 @@ function loadTurnstile(siteKey: string) {
   s.async = true;
   s.addEventListener('load', mount);
   document.head.append(s);
+}
+
+/** Shows, hides and marks fields as the organizers set them in Settings. */
+function applyFieldSettings(campaign: ChildrenView['campaign']) {
+  for (const [field, mode] of Object.entries(campaign.fields)) {
+    const box = $(`[data-field="${field}"]`, form);
+    if (!box) continue;
+    box.hidden = mode === 'off';
+    const input = box.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input,select,textarea');
+    if (input) {
+      input.required = mode === 'required';
+      input.disabled = mode === 'off';
+      if (mode === 'optional' && input instanceof HTMLSelectElement && input.options[0]?.value !== '') {
+        input.prepend(h('option', { value: '' }, '–'));
+        input.value = '';
+      }
+    }
+    // Safe to run again with newer settings: the label is rebuilt from its original text.
+    const label = box.querySelector('label');
+    if (label) {
+      label.dataset.text ??= label.textContent ?? '';
+      label.textContent = label.dataset.text + (mode === 'optional' ? t.claim.optional : '');
+    }
+  }
+  $('#sms-box')!.hidden = campaign.fields.phone === 'off' || !campaign.smsEnabled;
+  $('#email-hint')!.textContent = campaign.emailConfirmation ? t.claim.emailHint : t.claim.emailHintUpdates;
 }
 
 function renderSummary(c: PublicChild) {
@@ -142,6 +169,8 @@ loadChildren().then((r) => {
 
   if (r.campaign.giftBudgetHint) $('#budget-hint')!.textContent = fmt(t.claim.budget, { hint: r.campaign.giftBudgetHint });
 
+  applyFieldSettings(r.campaign);
+  organizerApproval = r.campaign.organizerApproval;
   form.hidden = false;
   updateMode();
   loadTurnstile(r.turnstileSiteKey);
@@ -186,19 +215,46 @@ form.addEventListener('submit', async (e) => {
     summary.hidden = true;
     const statusHref = `${link('status/')}#${res.statusToken}`;
     const st = await api<StatusView>('/api/status', { statusToken: res.statusToken });
+    // The first status depends on Settings: email link, organizer approval, or confirmed at once.
+    const status = st.ok ? st.status : 'reserved';
     const time = st.ok && st.confirmBy ? date(st.confirmBy, true) : '';
-    success.replaceChildren(
-      h('h2', {}, t.claim.successTitle),
-      h('p', {}, fmt(t.claim.successText, { email: body.email.trim(), time })),
-      h('p', { class: 'muted' }, t.claim.successSpam),
-      h('p', {}, h('a', { class: 'btn btn--ghost', href: statusHref }, t.claim.successStatus)),
+    const [title, text] =
+      status === 'reserved'
+        ? [
+            t.claim.successTitle,
+            fmt(organizerApproval ? t.claim.successTextApproval : t.claim.successText, { email: body.email.trim(), time }),
+          ]
+        : status === 'pending'
+          ? [t.claim.successPendingTitle, t.claim.successPendingText]
+          : [t.claim.successConfirmedTitle, fmt(t.claim.successConfirmedText, { code })];
+    const parts: Node[] = [h('h2', {}, title), h('p', {}, text)];
+    if (status === 'reserved') parts.push(h('p', { class: 'muted' }, t.claim.successSpam));
+    parts.push(
+      h('p', { class: 'muted' }, t.claim.successSaveLink),
+      h(
+        'p',
+        { class: 'row' },
+        h('a', { class: 'btn btn--ghost', href: statusHref }, t.claim.successStatus),
+        h('a', { class: 'btn', href: link('wishes/') }, t.claim.anotherWish),
+      ),
     );
+    success.replaceChildren(...parts);
     success.hidden = false;
     success.scrollIntoView({ behavior: 'smooth', block: 'start' });
     return;
   }
 
   if (res.error === 'validation' && res.fields) {
+    // Organizers may have changed the form settings since this page loaded. If the backend flags a field
+    // this form hides, load the current settings so the donor can see and fill it in.
+    if (Object.keys(res.fields).some((f) => $(`[data-field="${f}"]`, form)?.hidden)) {
+      const fresh = await loadChildren(true);
+      if (fresh.ok) {
+        applyFieldSettings(fresh.campaign);
+        organizerApproval = fresh.campaign.organizerApproval;
+        updateMode();
+      }
+    }
     let first: HTMLElement | null = null;
     for (const [field, problem] of Object.entries(res.fields)) {
       const msg = $(`[data-error-for="${field}"]`, form);
@@ -217,7 +273,7 @@ form.addEventListener('submit', async (e) => {
     turnstileToken = '';
     window.turnstile.reset(widgetId);
   }
-  if (res.error === 'child_taken' || res.error === 'child_not_found' || res.error === 'campaign_closed') {
+  if (['child_taken', 'child_not_found', 'campaign_closed', 'already_applied'].includes(res.error)) {
     form.hidden = true;
     showAlert(errorText(res.error), h('a', { href: link('wishes/') }, t.claim.backToWishes));
     return;

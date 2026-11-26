@@ -5,7 +5,13 @@
     "description": "Children from the Blagoevgrad region wrote their Christmas wishes. Pick one, give the gift, and volunteers will deliver it.",
     "langName": "English"
   },
-  "nav": { "home": "Home", "wishes": "Wishes", "faq": "FAQ", "privacy": "Privacy", "language": "Language" },
+  "nav": {
+    "home": "Home",
+    "wishes": "Wishes",
+    "faq": "FAQ",
+    "privacy": "Privacy",
+    "language": "Language"
+  },
   "common": {
     "loading": "Loading…",
     "retry": "Try again",
@@ -28,22 +34,54 @@
     "progressDelivered": "{delivered} gifts are already with the children",
     "howTitle": "How it works",
     "steps": [
-      { "title": "Pick a wish", "text": "Browse the wishes and choose one. It's reserved for you straight away." },
-      { "title": "Confirm by email", "text": "You'll get an email with a confirm button. That way every child has exactly one donor." },
-      { "title": "We collect and deliver", "text": "A volunteer will call you, collect the gift and hand it to the child. We'll let you know when it arrives." }
+      {
+        "title": "Pick a wish",
+        "text": "Browse the wishes and choose one."
+      },
+      {
+        "title": "Confirm, and we approve",
+        "text": "Confirm with the button in our email. Then the organizers approve one donor per child, in the order the offers came in."
+      },
+      {
+        "title": "We collect and deliver",
+        "text": "A volunteer will call you, collect the gift and hand it to the child. We'll let you know when it arrives."
+      }
     ],
     "whoTitle": "Who we are",
     "whoText": "We are a group of volunteers from the Blagoevgrad region. We collect the children's wishes together with their parents and guardians and make sure every gift reaches the right child.",
     "trustTitle": "No money, no cards",
     "trustText": "We will never ask you for money or card details. You only give the gift.",
-    "ctaBottom": "Pick a wish"
+    "ctaBottom": "Pick a wish",
+    "confirmStep": {
+      "email": {
+        "title": "Confirm by email",
+        "text": "You'll get an email with a confirm button. That way every child has exactly one donor."
+      },
+      "emailOrganizer": {
+        "title": "Confirm, and we approve",
+        "text": "Confirm with the button in our email. Then the organizers approve one donor per child, in the order the offers came in."
+      },
+      "organizer": {
+        "title": "We approve your offer",
+        "text": "The organizers approve one donor per child, in the order the offers came in. We'll let you know."
+      },
+      "instant": {
+        "title": "That's it, you're the donor",
+        "text": "Your gift is confirmed straight away. Every child has exactly one donor."
+      }
+    }
   },
   "wishes": {
     "title": "Christmas wishes",
     "lead": "Choose a wish you'd like to make come true. Each child can have only one donor.",
     "filterAge": "Age",
     "ageAll": "All",
-    "ages": { "0-3": "0–3", "4-6": "4–6", "7-10": "7–10", "11+": "11+" },
+    "ages": {
+      "0-3": "0–3",
+      "4-6": "4–6",
+      "7-10": "7–10",
+      "11+": "11+"
+    },
     "filterCategory": "Gift type",
     "categoryAll": "All",
     "onlyAvailable": "Available only",
@@ -51,9 +89,17 @@
     "cta": "I'll make this wish come true",
     "taken": "Has a donor",
     "delivered": "Gifted",
-    "count": "Showing {n}"
+    "count": "Showing {n}",
+    "waiting": "Has an offer waiting for approval"
   },
-  "categories": { "toy": "Toy", "book": "Book", "creative": "Creative", "sport": "Sport", "clothing": "Clothing", "other": "Other" },
+  "categories": {
+    "toy": "Toy",
+    "book": "Book",
+    "creative": "Creative",
+    "sport": "Sport",
+    "clothing": "Clothing",
+    "other": "Other"
+  },
   "claim": {
     "title": "Make this wish come true",
     "lead": "Fill in your details. We only use them to organise your donation.",
@@ -66,15 +112,23 @@
     "email": "Email",
     "emailHint": "You'll get the confirmation here.",
     "handoffTitle": "How will you hand over the gift",
-    "handoff": { "pickup": "A volunteer collects it from me", "dropoff": "I'll bring it to the collection point", "courier": "I'll send it by courier" },
+    "handoff": {
+      "pickup": "A volunteer collects it from me",
+      "dropoff": "I'll bring it to the collection point",
+      "courier": "I'll send it by courier"
+    },
     "dropoffAt": "Collection point: {place}",
     "municipality": "Municipality",
     "municipalityPlaceholder": "Choose a municipality",
     "address": "Pickup address",
     "addressHint": "Town or village, street and number.",
     "pickupWindow": "When is a good time to call",
-    "pickupWindows": { "weekday_evenings": "Weekday evenings", "weekend": "Weekends", "any": "Any time" },
-    "notes": "Note (optional)",
+    "pickupWindows": {
+      "weekday_evenings": "Weekday evenings",
+      "weekend": "Weekends",
+      "any": "Any time"
+    },
+    "notes": "Note",
     "notesHint": "For example entrance, floor or a good time.",
     "sms": "Send me an SMS when it's confirmed and when the child receives the gift.",
     "consentBefore": "I agree that my data is used only to organise this donation, as described in the ",
@@ -84,9 +138,18 @@
     "sending": "Sending…",
     "successTitle": "Almost done! Check your email",
     "successText": "We sent an email to {email}. Press the button in it by {time} to confirm your gift, or the wish will be released for another donor.",
+    "successTextApproval": "We sent an email to {email}. Press the button in it by {time} to confirm your email. Then the organizers will review your offer.",
     "successSpam": "Can't see it? Check your Spam and Promotions folders.",
     "successStatus": "Donation status",
-    "budget": "Suggested gift value: {hint}."
+    "budget": "Suggested gift value: {hint}.",
+    "optional": " (optional)",
+    "emailHintUpdates": "We'll send you updates here.",
+    "successPendingTitle": "Thank you! We received your offer",
+    "successPendingText": "The organizers confirm every donor in person. If several people offered for this child, the first one has priority. We'll let you know when your gift is confirmed.",
+    "successConfirmedTitle": "Thank you! You are the donor",
+    "successConfirmedText": "Your gift is confirmed. Write the code {code} on the package.",
+    "successSaveLink": "Save the link to your status page. It shows where your donation is.",
+    "anotherWish": "Choose another wish"
   },
   "fieldErrors": {
     "required": "Please fill in this field.",
@@ -99,7 +162,8 @@
   },
   "errors": {
     "child_taken": "Someone just chose this wish. Please pick another one – more children are waiting.",
-    "donor_limit": "For now each donor can choose one wish. If you already chose one, check your email.",
+    "donor_limit": "You have reached the most wishes one donor can choose. Thank you for your generosity!",
+    "already_applied": "You already offered a gift for this child. Your status page shows where it is.",
     "campaign_closed": "The campaign has ended and we no longer accept new donations. Thank you!",
     "child_not_found": "This wish isn't available.",
     "rate_limited": "Too many attempts. Please try again in a few minutes.",
@@ -121,18 +185,28 @@
     "doneTitle": "Thank you! Your gift is confirmed",
     "doneText": "We've emailed you all the details.",
     "toStatus": "Go to your donation status",
-    "missing": "The link is incomplete. Please open it again from your email."
+    "missing": "The link is incomplete. Please open it again from your email.",
+    "pendingTitle": "Thank you! Your email is confirmed",
+    "pendingText": "The organizers will review your offer and email you when your gift is confirmed."
   },
   "status": {
     "title": "Your donation",
     "giftFor": "Gift for",
     "code": "Gift code",
     "codeHint": "Write the code {code} on the gift's package.",
-    "steps": { "reserved": "Reserved", "confirmed": "Confirmed", "shipped": "Sent", "collected": "With the volunteers", "delivered": "Given to the child" },
+    "steps": {
+      "reserved": "Offer sent",
+      "pending": "Organizer review",
+      "confirmed": "Confirmed",
+      "shipped": "Sent",
+      "collected": "With the volunteers",
+      "delivered": "Given to the child"
+    },
     "cancelledText": "The donation was cancelled and the wish is open again.",
     "expiredText": "The reservation expired because it wasn't confirmed in time.",
     "next": {
       "reserved": "Confirm your gift with the button in the email by {time}.",
+      "pending": "The organizers are reviewing your offer. If several people offered for this child, the first one has priority. We'll let you know.",
       "confirmed_pickup": "A volunteer will call you to arrange the pickup. Please have the gift ready by {date}.",
       "confirmed_dropoff": "Bring the gift by {date} to: {place}.",
       "confirmed_courier": "Send the gift by {date} and enter the tracking number below.",
@@ -148,20 +222,53 @@
     "trackingSubmit": "Save",
     "trackingLink": "Track the parcel",
     "contact": "Questions? Email us at {email}.",
-    "wishesLink": "See the wishes"
+    "wishesLink": "See the wishes",
+    "declinedText": "Another donor offered earlier and was confirmed for this child. Thank you for wanting to help! Other children are still waiting."
   },
   "faq": {
     "title": "Frequently asked questions",
     "items": [
-      { "q": "How exactly does it work?", "a": "You pick a wish, fill in your details and confirm by email. Then you buy the gift, and one of our volunteers calls you, collects it and hands it to the child." },
-      { "q": "What gift should I buy?", "a": "What the child wished for, or something very close. New items only, please." },
-      { "q": "How should I wrap the gift?", "a": "Wrap it and write the gift code (e.g. CW-007) on the package. That's how we know which child it's for." },
-      { "q": "When and how will you collect the gift?", "a": "A volunteer will call you on the number you gave to agree on a time. We collect gifts across the Blagoevgrad region." },
-      { "q": "Can I choose more than one child?", "a": "For now each donor chooses one child, so more people can take part." },
-      { "q": "What if I change my mind?", "a": "You can cancel from your status page – the link is in your email. The wish becomes available to another donor immediately." },
-      { "q": "Do you ask for money?", "a": "No. We will never ask for money or card details. If someone does so in our name, don't respond." },
-      { "q": "Who are the children?", "a": "We only publish a first name, age and wish – with a parent's or guardian's permission. We never publish surnames, photos or addresses." },
-      { "q": "What do you do with my data?", "a": "We use it only for this donation and delete it after the campaign. See the Privacy notice for details." }
+      {
+        "q": "How exactly does it work?",
+        "a": "You pick a wish and fill in your details. Once your gift is confirmed, you buy it, and one of our volunteers calls you, collects it and hands it to the child."
+      },
+      {
+        "q": "What gift should I buy?",
+        "a": "What the child wished for, or something very close. New items only, please."
+      },
+      {
+        "q": "How should I wrap the gift?",
+        "a": "Wrap it and write the gift code (you'll find it in your email and on your status page) on the package. That's how we know which child it's for."
+      },
+      {
+        "q": "When and how will you collect the gift?",
+        "a": "A volunteer will call you on the number you gave to agree on a time. We collect gifts across the Blagoevgrad region."
+      },
+      {
+        "q": "Can I choose more than one child?",
+        "a": "Yes. You can choose as many wishes as you like. Each gift has its own code."
+      },
+      {
+        "q": "What if someone else offered for the same child?",
+        "a": "Each child gets one donor. The organizers confirm offers in the order they came in. If another donor was confirmed first, we'll let you know so you can choose another wish."
+      },
+      {
+        "q": "What if I change my mind?",
+        "a": "You can cancel from your status page – the link is in your email. The wish becomes available to another donor immediately.",
+        "onlyWhen": "donorCancellation"
+      },
+      {
+        "q": "Do you ask for money?",
+        "a": "No. We will never ask for money or card details. If someone does so in our name, don't respond."
+      },
+      {
+        "q": "Who are the children?",
+        "a": "We only publish a first name, age and wish – with a parent's or guardian's permission. We never publish surnames, photos or addresses."
+      },
+      {
+        "q": "What do you do with my data?",
+        "a": "We use it only for this donation and delete it after the campaign. See the Privacy notice for details."
+      }
     ]
   },
   "privacy": {
@@ -170,16 +277,47 @@
     "intro": "This notice explains what personal data the Christmas Wishes site collects, why, and how long we keep it.",
     "fallbackOrganizer": "the campaign organizers",
     "sections": [
-      { "h": "Who handles the data", "p": "The data controller is {organizer}, the volunteer group running the campaign. Contact: {email}." },
-      { "h": "What we collect", "p": "Your full name, phone and email. When a volunteer collects the gift, also your municipality, address and a good time to call. Optionally a note and SMS consent. We also record when you gave consent." },
-      { "h": "What we use it for", "p": "Only to organise your donation: to confirm your choice, call you about collecting the gift, and update you on its status by email and, if you asked, by SMS. We don't send marketing and don't share the data with anyone else." },
-      { "h": "Legal basis", "p": "Your consent (Article 6(1)(a) of the General Data Protection Regulation). You can withdraw it at any time by cancelling the donation or writing to us." },
-      { "h": "Who has access", "p": "Only the campaign organizers. We use service providers who process data on our behalf: Google (the data spreadsheet), Cloudflare (website hosting) and Brevo (sending emails and SMS). Google and Cloudflare may process data outside the EU under the EU–US Data Privacy Framework." },
-      { "h": "How long we keep it", "p": "Until {deletionDate}, when it is deleted automatically. If you cancel or your reservation expires, your data is deleted straight away." },
-      { "h": "Your rights", "p": "You can ask to see, correct or delete your data and withdraw your consent. Write to {email}. You can also complain to the Bulgarian Commission for Personal Data Protection (www.cpdp.bg)." },
-      { "h": "Cookies", "p": "The site uses no tracking cookies. Only your chosen language is remembered in your browser. Visit statistics are anonymous and cookie-free." },
-      { "h": "Children's data", "p": "For the children we publish only a first name, age and wish, with a parent's or guardian's permission. We never publish surnames, photos, addresses or names of institutions." }
+      {
+        "h": "Who handles the data",
+        "p": "The data controller is {organizer}, the volunteer group running the campaign. Contact: {email}."
+      },
+      {
+        "h": "What we collect",
+        "p": "Your full name and the contact details the form asks for: phone and/or email. When a volunteer collects the gift, also your municipality, address and a good time to call. Optionally a note and SMS consent. We also record when you gave consent."
+      },
+      {
+        "h": "What we use it for",
+        "p": "Only to organise your donation: to confirm your choice, call you about collecting the gift, and update you on its status by email and, if you asked, by SMS. We don't send marketing and don't share the data with anyone else."
+      },
+      {
+        "h": "Legal basis",
+        "p": "Your consent (Article 6(1)(a) of the General Data Protection Regulation). You can withdraw it at any time by writing to us, or by cancelling on your status page when that option is shown."
+      },
+      {
+        "h": "Who has access",
+        "p": "Only the campaign organizers. We use service providers who process data on our behalf: Google (the data spreadsheet), Cloudflare (website hosting) and Brevo (sending emails and SMS). Google and Cloudflare may process data outside the EU under the EU–US Data Privacy Framework."
+      },
+      {
+        "h": "How long we keep it",
+        "p": "Until {deletionDate}, when it is deleted automatically. If you cancel or your reservation expires, your data is deleted straight away."
+      },
+      {
+        "h": "Your rights",
+        "p": "You can ask to see, correct or delete your data and withdraw your consent. Write to {email}. You can also complain to the Bulgarian Commission for Personal Data Protection (www.cpdp.bg)."
+      },
+      {
+        "h": "Cookies",
+        "p": "The site uses no tracking cookies. Only your chosen language is remembered in your browser. Visit statistics are anonymous and cookie-free."
+      },
+      {
+        "h": "Children's data",
+        "p": "For the children we publish only a first name, age and wish, with a parent's or guardian's permission. We never publish surnames, photos, addresses or names of institutions. A child's home address is kept only in our internal list, so we can deliver the gift, and is deleted with the rest of the data."
+      }
     ]
   },
-  "notFound": { "title": "Page not found", "text": "This page doesn't exist or has moved.", "home": "Go to the home page" }
+  "notFound": {
+    "title": "Page not found",
+    "text": "This page doesn't exist or has moved.",
+    "home": "Go to the home page"
+  }
 }

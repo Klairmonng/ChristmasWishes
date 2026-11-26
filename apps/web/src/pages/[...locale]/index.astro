@@ -49,8 +49,8 @@ const t = DICTS[lang];
     <h2>{t.home.howTitle}</h2>
     <ol class="steps">
       {
-        t.home.steps.map((s) => (
-          <li class="card">
+        t.home.steps.map((s, i) => (
+          <li class="card" data-step={i}>
             <h3>{s.title}</h3>
             <p>{s.text}</p>
           </li>

@@ -21,7 +21,14 @@ export const START = Date.parse('2026-12-01T10:00:00Z');
 
 export function makeDeps(settings: Partial<Settings> = {}) {
   const data: RepoData = {
-    settings: { ...DEFAULT_SETTINGS, organizerAlertEmail: 'org@example.org', organizerPublicEmail: 'hi@example.org', ...settings },
+    settings: {
+      ...DEFAULT_SETTINGS,
+      // Most tests cover the one-donor-per-child flow; approval tests switch this on.
+      organizerApproval: false,
+      organizerAlertEmail: 'org@example.org',
+      organizerPublicEmail: 'hi@example.org',
+      ...settings,
+    },
     children: CHILDREN.map((c) => ({ ...c })),
     claims: [],
     log: [],
