@@ -1,8 +1,8 @@
 import { HTTP_STATUS, validateClaimInput, type ChildrenView, type ErrorCode, type FieldErrors } from '@cw/core';
 import type { Env, Runtime } from './env';
-import { callBackend } from './rpc-client';
+import { callBackend } from './backend';
 
-const CHILDREN_KEY = 'children-v2';
+export const CHILDREN_KEY = 'children-v2';
 const CHILDREN_TTL = 30;
 const MAX_BODY = 10_000;
 

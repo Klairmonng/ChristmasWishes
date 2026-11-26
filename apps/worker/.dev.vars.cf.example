@@ -1,0 +1,9 @@
+# Optional, for `npm run local:cf`. Without this file emails are only shown on http://localhost:8787/admin.
+# To send real emails while testing: copy this file to .dev.vars.cf and fill it in.
+# EMAIL_ALLOWLIST makes sure only you get emails.
+EMAIL_PROVIDER=brevo
+BREVO_API_KEY=PASTE-BREVO-API-KEY
+EMAIL_FROM=PASTE-SENDER-EMAIL
+EMAIL_ALLOWLIST=PASTE-YOUR-OWN-EMAIL
+# Cloudflare's official always-pass Turnstile test secret.
+TURNSTILE_SECRET=1x0000000000000000000000000000000AA

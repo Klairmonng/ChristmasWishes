@@ -1,0 +1,112 @@
+import type { Env } from '../env';
+import { listFromVar } from '../store/senders';
+import type { AdminSnapshot } from '../store/core';
+import { verifyAccess } from './access';
+import { claimsCsv, childrenCsv } from './csv';
+import { ADMIN_CSS, renderAdminPage } from './page';
+
+/** What the admin handler needs from the store (the Durable Object stub, or a fake in tests). */
+export interface AdminStore {
+  adminSnapshot(identity: string): Promise<AdminSnapshot>;
+  adminAction(identity: string, csrf: string, path: string, form: [string, string][]): Promise<{ ok: boolean; section?: string; error?: string }>;
+  emailPreview(kind: string, lang: string): Promise<string | null>;
+  outboxContent(id: number): Promise<{ html: string; text: string } | null>;
+}
+
+export interface AdminDeps {
+  store: () => AdminStore;
+  fetch: typeof fetch;
+  /** Called after a change, so the public children list shows it at once. */
+  onChange: () => Promise<void>;
+}
+
+const MAX_FORM = 200_000;
+const BASE_HEADERS: Record<string, string> = {
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'X-Robots-Tag': 'noindex, nofollow',
+  'X-Frame-Options': 'DENY',
+};
+const PAGE_CSP = "default-src 'none'; style-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+// Email HTML uses inline styles; no scripts are allowed anywhere.
+const EMAIL_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+
+const respond = (status: number, body: string, type: string, extra: Record<string, string> = {}) =>
+  new Response(body, { status, headers: { ...BASE_HEADERS, 'Content-Type': type, ...extra } });
+const text = (status: number, body: string) => respond(status, body, 'text/plain; charset=utf-8');
+
+const isLocalHost = (url: URL) => url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '[::1]';
+
+/** Who is asking: verified by the Cloudflare Access token. Local development on this computer needs none. */
+export async function adminIdentity(req: Request, env: Env, fetchFn: typeof fetch): Promise<{ ok: true; identity: string } | { ok: false; reason: string }> {
+  const url = new URL(req.url);
+  if (env.ENVIRONMENT === 'local' && isLocalHost(url) && !env.ACCESS_AUD) return { ok: true, identity: 'local' };
+  return verifyAccess(
+    req.headers.get('Cf-Access-Jwt-Assertion'),
+    { teamDomain: env.ACCESS_TEAM_DOMAIN ?? '', aud: env.ACCESS_AUD ?? '', allowed: listFromVar(env.ADMIN_EMAILS) },
+    fetchFn,
+  );
+}
+
+/** Form posts must come from this site (browsers send Origin on POST; Sec-Fetch-Site as a fallback). */
+export function sameOrigin(req: Request): boolean {
+  const origin = req.headers.get('Origin');
+  if (origin) return origin === new URL(req.url).origin;
+  return req.headers.get('Sec-Fetch-Site') === 'same-origin';
+}
+
+export async function handleAdmin(req: Request, env: Env, deps: AdminDeps): Promise<Response> {
+  const url = new URL(req.url);
+  const path = url.pathname.replace(/\/+$/, '') || '/admin';
+
+  const who = await adminIdentity(req, env, deps.fetch);
+  if (!who.ok) return text(403, `Forbidden: ${who.reason}.`);
+  const store = deps.store();
+
+  try {
+    if (req.method === 'GET') {
+      if (path === '/admin') return respond(200, renderAdminPage(await store.adminSnapshot(who.identity)), 'text/html; charset=utf-8', { 'Content-Security-Policy': PAGE_CSP });
+      if (path === '/admin/admin.css') return respond(200, ADMIN_CSS, 'text/css; charset=utf-8');
+      const exp = path.match(/^\/admin\/export\/(children|claims)\.csv$/);
+      if (exp) {
+        const snap = await store.adminSnapshot(who.identity);
+        const day = snap.now.slice(0, 10);
+        return respond(200, exp[1] === 'children' ? childrenCsv(snap) : claimsCsv(snap), 'text/csv; charset=utf-8', {
+          'Content-Disposition': `attachment; filename="${exp[1]}-${day}.csv"`,
+        });
+      }
+      const preview = path.match(/^\/admin\/email-preview\/([a-z_]+)\/([a-z]{2})$/);
+      if (preview) {
+        const html = await store.emailPreview(preview[1]!, preview[2]!);
+        return html ? respond(200, html, 'text/html; charset=utf-8', { 'Content-Security-Policy': EMAIL_CSP }) : text(404, 'Not found.');
+      }
+      const kept = path.match(/^\/admin\/outbox\/(\d+)$/);
+      if (kept) {
+        const m = await store.outboxContent(Number(kept[1]));
+        if (!m) return text(404, 'Not found.');
+        return m.html
+          ? respond(200, m.html, 'text/html; charset=utf-8', { 'Content-Security-Policy': EMAIL_CSP })
+          : text(200, m.text);
+      }
+      return text(404, 'Not found.');
+    }
+
+    if (req.method === 'POST') {
+      if (!sameOrigin(req)) return text(403, 'Forbidden: the form came from another site.');
+      const body = await req.text();
+      if (body.length > MAX_FORM) return text(413, 'Too large.');
+      const form = new URLSearchParams(body);
+      const csrf = form.get('csrf') ?? '';
+      form.delete('csrf');
+      const result = await store.adminAction(who.identity, csrf, path, [...form.entries()]);
+      if (!result.ok) return text(403, 'Forbidden: the page is out of date. Reload it and try again.');
+      await deps.onChange();
+      return respond(303, '', 'text/plain; charset=utf-8', { Location: `/admin#${result.section ?? 'tools'}` });
+    }
+    return text(405, 'Method not allowed.');
+  } catch (e) {
+    console.error('[admin]', e instanceof Error ? e.message : e);
+    return text(500, 'Something went wrong. Try again in a minute.');
+  }
+}

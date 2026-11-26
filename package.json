@@ -12,7 +12,8 @@
     "local:sheet": "npm run build -w @cw/web && npm run dev:sheet -w @cw/worker",
     "build": "npm run build -w @cw/web",
     "test": "vitest run",
-    "typecheck": "tsc -p packages/core && tsc -p apps/worker && tsc -p apps/local-backend && tsc -p apps/apps-script && npm run check -w @cw/web"
+    "typecheck": "tsc -p packages/core && tsc -p apps/worker && tsc -p apps/local-backend && tsc -p apps/apps-script && npm run check -w @cw/web",
+    "local:cf": "npm run build -w @cw/web && npm run dev:cf -w @cw/worker"
   },
   "devDependencies": {
     "concurrently": "^9.2.0",
