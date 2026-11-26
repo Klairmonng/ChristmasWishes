@@ -15,5 +15,16 @@
     "BACKEND_URL": "http://127.0.0.1:8788/rpc",
     // Cloudflare's official always-pass test site key.
     "TURNSTILE_SITEKEY": "1x00000000000000000000AA"
+  },
+  "env": {
+    // `npm run local:sheet`: the site on this computer, talking to a real Google Sheet.
+    // BACKEND_URL and BACKEND_SECRET come from .dev.vars.sheet (not in git).
+    "sheet": {
+      "vars": {
+        "ENVIRONMENT": "local",
+        "BACKEND_URL": "",
+        "TURNSTILE_SITEKEY": "1x00000000000000000000AA"
+      }
+    }
   }
 }

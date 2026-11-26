@@ -1,0 +1,7 @@
+# For `npm run local:sheet`. Copy this file to .dev.vars.sheet and fill in the first two lines.
+# The Web app URL from the Apps Script deployment (ends with /exec).
+BACKEND_URL=https://script.google.com/macros/s/PASTE-DEPLOYMENT-ID/exec
+# The same value as BACKEND_SECRET in the Apps Script Script properties.
+BACKEND_SECRET=PASTE-SECRET
+# Cloudflare's official always-pass Turnstile test secret.
+TURNSTILE_SECRET=1x0000000000000000000000000000000AA
