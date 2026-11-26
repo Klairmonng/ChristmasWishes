@@ -105,6 +105,36 @@ Go back to the PowerShell window and paste these commands one at a time, pressin
   notifications go). Every setting has a note in Bulgarian that explains it.
 - **Children:** add one row per child. Leave the `code` column empty: the Sheet fills it in.
 
+## Part 8: Try the website on your computer with the real Sheet
+
+Before the website is online, you can open it on your own computer. It then uses your real Google Sheet: offers
+appear in Claims, and emails are sent.
+
+1. In Apps Script, Script properties (Part 4), set `SITE_URL` to `http://localhost:8787` so the links in the emails
+   open the site on your computer. Add `EMAIL_ALLOWLIST` with your own email address, so no one else gets emails.
+2. In the project folder, open the folder `apps\worker`. Copy the file `.dev.vars.sheet.example` and name the copy
+   `.dev.vars.sheet`.
+3. Open `.dev.vars.sheet` with Notepad (right-click, **Open with**, **Notepad**) and fill in the first two values:
+   - after `BACKEND_URL=`, paste the Web app URL from Part 6
+   - after `BACKEND_SECRET=`, paste the secret password from Part 3
+
+   Save the file.
+4. In PowerShell, go to the project folder and start the site:
+   ```powershell
+   npm run local:sheet
+   ```
+5. Open http://localhost:8787 in your browser. Make an offer for a child and check that it appears in the Claims
+   tab of the Sheet.
+
+To stop the site, press Ctrl+C in the PowerShell window. Before the real start, change `SITE_URL` to the real
+website address and delete `EMAIL_ALLOWLIST`.
+
+Good to know:
+
+- The site waits up to 30 seconds before it shows changes you make in the Sheet.
+- The Sheet sends most emails within 5 minutes. To send them right away, use the **Коледни желания** menu,
+  **Пусни проверката сега**.
+
 ## Website
 
 Setting up the website (Cloudflare) will be added here.
