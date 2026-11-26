@@ -9,7 +9,7 @@ and give the gift; organizers collect and deliver. BG (default), MK, EN. GDPR ap
 - `apps/worker`: Cloudflare Worker serving static assets + `/api/*`, Turnstile, HMAC-signed RPC to backend, 30 s children cache.
 - `apps/local-backend`: Node stand-in for Apps Script; JSON store `.local/data.json`, Outbox, admin page (stand-in for the Google Sheet).
 - Planned prod: Worker → Google Apps Script → Google Sheets (tabs Children, Claims, Settings, Log, Queue, Messages); Brevo email/SMS.
-- Alternative prod (branch `cloudflare-backend`): `BACKEND=do` uses SQLite Durable Object `WishesStore` (`apps/worker/src/store/`); admin at `/admin` on the Worker behind Cloudflare Access (`apps/worker/src/admin/`); Cron Trigger runs the job; outbox table + alarm send via Brevo.
+- Alternative prod (branch `feature-cloudflare-admin`): `BACKEND=do` uses SQLite Durable Object `WishesStore` (`apps/worker/src/store/`); admin at `/admin` on the Worker behind Cloudflare Access (`apps/worker/src/admin/`); Cron Trigger runs the job; outbox table + alarm send via Brevo.
 - Design source of truth: `.10x/specs/2026-11-25-christmas-wishes-design.md`; phase tracker `.10x/status.md`.
 
 ## Commands

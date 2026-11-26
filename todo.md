@@ -1,6 +1,6 @@
 # Todo
 ## Now
-- FIRST: branch was rebased locally onto `origin/dev` (6fecdf9); remote still has the old base (955add3). Push with `git push --force-with-lease origin cloudflare-backend` once the user OKs it. PRs target `dev`. Leave `sheet-job-on-edit` files alone.
+- Work branch is now `feature-cloudflare-admin` (from `dev`; `feature/...` is impossible because a `feature` branch exists). Old `origin/cloudflare-backend` (955add3) is stale; delete it only if the user agrees. PRs target `dev`. Leave `sheet-job-on-edit` files alone.
 - Demo side by side with the Sheet (8787): `npm run local:cloudflare` on another port (e.g. 8789), 25 seed children, emails captured (EMAIL_PROVIDER=log), admin bypass only when ENVIRONMENT=local on localhost, works via `cloudflared tunnel --url http://localhost:8789`; README demo steps; then tell session local_95f92f94 the command and port.
 - Cloudflare backend: smoke-test `npm run local:cf` (offer, approve, emails in admin, `/__scheduled`); fix issues.
 - Tests: `apps/worker/test/store.test.ts` (StoreCore, outbox, Brevo payload, admin actions, CSV) and `admin-handler.test.ts` (Access, local bypass, Origin, CSRF); DO path in `apps/worker/test/api.test.ts`.
