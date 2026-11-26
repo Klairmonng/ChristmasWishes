@@ -1,4 +1,4 @@
-import { date, fmt, loadChildren, t } from './client';
+import { date, lang, loadChildren, t } from './client';
 
 // Fills {organizer} / {email} / {deletionDate} / budget placeholders on the FAQ and privacy pages.
 loadChildren().then((r) => {
@@ -14,5 +14,6 @@ loadChildren().then((r) => {
     if (key in values) el.textContent = values[key]!;
   }
   const budget = document.getElementById('budget-hint');
-  if (budget && c.giftBudgetHint) budget.textContent = fmt(t.claim.budget, { hint: c.giftBudgetHint });
+  const hint = c.giftBudgetHint[lang] || c.giftBudgetHint.bg;
+  if (budget && hint) budget.textContent = hint;
 });

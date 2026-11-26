@@ -1,6 +1,6 @@
 # Christmas Wishes
 
-A website where people choose a child's Christmas wish and buy the gift. Each child can have only one donor.
+A website where people choose a child's Christmas wish and buy the gift. Each child gets one donor.
 Volunteers collect the gifts and bring them to the children in the Blagoevgrad region.
 
 The site is in Bulgarian, Macedonian and English.
@@ -26,9 +26,22 @@ Outbox on the admin page.
 
 On the admin page you can:
 
+- approve offers. When several people offer for the same child, they are listed by date, first one on top.
+  Approving one tells the others that the child already has a donor.
 - change the status of a donation, for example to "collected" or "delivered"
 - move the clock forward to test expired reservations and reminders
-- edit the children and the settings
+- add and edit children, including the gift type and the child's address. The address is picked from a list and
+  is never shown on the site.
+- change the settings, for example:
+  - which form fields are required, optional or hidden
+  - whether donors confirm with an email link
+  - whether organizers approve each offer
+  - whether donors can cancel online (off by default)
+  - the most children one donor can choose (0 means no limit, the default)
+  - the code prefix for new children (CW gives CW-001, CW-002 and so on)
+  - the list of children's addresses for the address dropdown
+  - the gift budget hint: on or off, and the text donors see
+- change the text of every email donors get, in each language, and preview it
 - reset all data
 
 To stop it, press Ctrl+C in the terminal.

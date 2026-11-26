@@ -1,10 +1,11 @@
 import type { Catalog, EmailData } from './types';
+import { asSentence } from './util';
 
 // Draft translation — needs review by a native Macedonian speaker before launch.
 
 const budget = (d: EmailData) =>
   d.budgetHint
-    ? `Ориентациона вредност на подарокот: ${d.budgetHint}. Ве молиме, само нови играчки и предмети.`
+    ? `${asSentence(d.budgetHint)} Ве молиме, само нови играчки и предмети.`
     : 'Ве молиме, само нови играчки и предмети.';
 
 export const mk: Catalog = {
@@ -14,6 +15,7 @@ export const mk: Catalog = {
   signoff: ['Со благодарност,', 'тимот на „Божиќни желби“'],
   footer: (host, email) =>
     `Го добивате овој имејл бидејќи избравте желба на ${host}.` + (email ? ` Прашања: ${email}` : ''),
+  budget,
   handoff: (d) => {
     if (d.handoffMode === 'dropoff') return `Ве молиме донесете го подарокот до ${d.deadline} на: ${d.dropoffLocation}.`;
     if (d.handoffMode === 'courier')
@@ -25,19 +27,32 @@ export const mk: Catalog = {
       subject: `Потврдете го подарокот за ${d.childName}`,
       paragraphs: [
         `Ви благодариме што ја избравте желбата на ${d.childName} (${d.age} год.): „${d.wish}“.`,
-        `Желбата е резервирана за вас до ${d.confirmBy}. Потврдете со копчето подолу, инаку ќе се ослободи за друг дарител.`,
+        d.organizerApproval
+          ? `Ве молиме потврдете ја вашата е-пошта со копчето подолу до ${d.confirmBy}. Потоа организаторите ќе ја прегледаат вашата понуда.`
+          : `Желбата е резервирана за вас до ${d.confirmBy}. Потврдете со копчето подолу, инаку ќе се ослободи за друг дарител.`,
       ],
       button: { label: 'Го потврдувам подарокот', url: d.confirmUrl },
       links: [{ label: 'Статус на донацијата', url: d.statusUrl }],
+    }),
+    pending: (d) => ({
+      subject: `Ја добивме вашата понуда за ${d.childName}`,
+      paragraphs: [
+        `Ви благодариме што сакате да ја исполните желбата на ${d.childName} (${d.age} год.): „${d.wish}“.`,
+        'Организаторите го потврдуваат секој дарител лично. Ќе ви пишеме штом вашиот подарок биде потврден.',
+        'Ако повеќе луѓе се пријавиле за истото дете, предност има првиот.',
+      ],
+      button: { label: 'Статус на донацијата', url: d.statusUrl },
     }),
     confirmed: (d) => ({
       subject: `Ви благодариме! Подарокот за ${d.childName} е потврден`,
       paragraphs: [
         `Вие сте дарителот на ${d.childName} (${d.age} год.). Желба: „${d.wish}“.`,
-        `Код на подарокот: ${d.code}. Ве молиме напишете го на пакувањето.`,
+        `Ве молиме напишете на пакувањето: ${d.childName}, ${d.age} год., код ${d.code}.`,
         mk.handoff(d),
         budget(d),
-        'Ако треба да се откажете, можете тоа да го направите на страницата за статус.',
+        d.donorCancellation
+          ? 'Ако треба да се откажете, можете тоа да го направите на страницата за статус.'
+          : 'Ако сепак не можете да го дадете подарокот, ве молиме кажете ни што побрзо.',
       ],
       button: { label: 'Статус на донацијата', url: d.statusUrl },
     }),
@@ -46,7 +61,7 @@ export const mk: Catalog = {
       paragraphs: [
         `Се приближува рокот – ${d.deadline}.`,
         mk.handoff(d),
-        `Не заборавајте го кодот на пакувањето: ${d.code}.`,
+        `Не заборавајте да напишете на пакувањето: ${d.childName}, ${d.age} год., код ${d.code}.`,
       ],
       button: { label: 'Статус на донацијата', url: d.statusUrl },
     }),
@@ -81,6 +96,14 @@ export const mk: Catalog = {
       paragraphs: [
         `Донацијата за ${d.childName} е откажана и желбата повторно е слободна.`,
         'Ви благодариме за желбата да помогнете.',
+      ],
+      button: { label: 'Кон желбите', url: d.wishesUrl },
+    }),
+    declined: (d) => ({
+      subject: `Желбата на ${d.childName} веќе има дарител`,
+      paragraphs: [
+        `Ви благодариме што сакавте да помогнете! Друг дарител се пријави порано и беше потврден за ${d.childName}.`,
+        'Други деца сè уште чекаат дарител. Можете да изберете друга желба.',
       ],
       button: { label: 'Кон желбите', url: d.wishesUrl },
     }),

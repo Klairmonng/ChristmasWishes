@@ -1,7 +1,7 @@
 import { anonymizePatch, MAX_NOTIFY_ATTEMPTS, notifyClaim, sendClaimEmail } from './notify';
 import type { Deps } from './ports';
 import { renderOrganizerDigest } from './render';
-import { STATUS_TIMESTAMP } from './types';
+import { HOLDING_STATUSES, STATUS_TIMESTAMP, WAITING_STATUSES } from './types';
 
 const DAY = 86_400_000;
 /** End of a YYYY-MM-DD day in Sofia (UTC+2 in winter). */
@@ -11,6 +11,7 @@ const startOfDaySofia = (date: string) => Date.parse(`${date}T00:00:00+02:00`);
 export interface TickReport {
   expired: number;
   synced: number;
+  declined: number;
   notified: number;
   reminded: number;
   resent: number;
@@ -24,6 +25,7 @@ export function tick(deps: Deps): TickReport {
   const report: TickReport = {
     expired: 0,
     synced: 0,
+    declined: 0,
     notified: 0,
     reminded: 0,
     resent: 0,
@@ -34,6 +36,7 @@ export function tick(deps: Deps): TickReport {
   const steps: [string, () => void][] = [
     ['expire', () => (report.expired = expireReservations(deps))],
     ['sync', () => (report.synced = syncOrganizerEdits(deps))],
+    ['decline', () => (report.declined = declineOtherOffers(deps))],
     ['notify', () => (report.notified = sendPendingNotifications(deps))],
     ['remind', () => (report.reminded = sendReminders(deps))],
     ['resend', () => (report.resent = resendLinks(deps))],
@@ -93,6 +96,36 @@ export function syncOrganizerEdits(deps: Deps): number {
   });
 }
 
+/**
+ * Once a child has its donor (an organizer approved one offer), the other waiting offers for that
+ * child are declined. Those donors get an email and can choose another wish.
+ */
+export function declineOtherOffers(deps: Deps): number {
+  return deps.lock.run(() => {
+    const at = deps.clock.now().toISOString();
+    const claims = deps.repo.listClaims();
+    const held = new Map<string, number>();
+    for (const c of claims) if (HOLDING_STATUSES.includes(c.status)) held.set(c.childCode, (held.get(c.childCode) ?? 0) + 1);
+    let count = 0;
+    for (const c of claims) {
+      if (WAITING_STATUSES.includes(c.status) && held.has(c.childCode)) {
+        deps.repo.updateClaim(c.id, { status: 'declined', declinedAt: at, notifyAttempts: 0 });
+        deps.repo.log({ at, level: 'info', event: 'claim_declined', claimId: c.id, detail: 'another donor was approved' });
+        count++;
+      }
+    }
+    const warned = new Set((deps.repo.getMeta('doubleDonorWarned') ?? '').split(',').filter(Boolean));
+    for (const [code, n] of held) {
+      if (n > 1 && !warned.has(code)) {
+        deps.repo.log({ at, level: 'error', event: 'child_has_two_donors', detail: code });
+        warned.add(code);
+        deps.repo.setMeta('doubleDonorWarned', [...warned].join(','));
+      }
+    }
+    return count;
+  });
+}
+
 export function sendPendingNotifications(deps: Deps): number {
   const pending = deps.repo
     .listClaims()
@@ -113,7 +146,9 @@ export function sendReminders(deps: Deps): number {
   const now = deps.clock.now().getTime();
   const end = endOfDaySofia(settings.deadline);
   if (Number.isNaN(end) || now > end || now < end - settings.reminderDaysBeforeDeadline * DAY) return 0;
-  const due = deps.repo.listClaims().filter((c) => c.status === 'confirmed' && !c.reminderSentAt && !c.anonymizedAt);
+  const due = deps.repo
+    .listClaims()
+    .filter((c) => c.status === 'confirmed' && !c.reminderSentAt && !c.anonymizedAt && c.email);
   let count = 0;
   for (const c of due) {
     deps.lock.run(() => {
@@ -163,7 +198,7 @@ export function resendLinks(deps: Deps): number {
   return count;
 }
 
-/** On/after the deletion date, anonymize every remaining claim. */
+/** On/after the deletion date, anonymize every remaining claim and clear the children's addresses. */
 export function deleteDataIfDue(deps: Deps): number {
   const settings = deps.repo.getSettings();
   const start = startOfDaySofia(settings.dataDeletionDate);
@@ -178,9 +213,24 @@ export function deleteDataIfDue(deps: Deps): number {
         count++;
       }
     }
-    if (count) {
+    let addresses = 0;
+    for (const child of deps.repo.listChildren()) {
+      if (child.address) {
+        deps.repo.updateChild(child.code, { address: '' });
+        addresses++;
+      }
+    }
+    // The address list in Settings holds the same data.
+    const list = deps.repo.getSettings().childAddresses.length;
+    if (list) deps.repo.updateSettings({ childAddresses: [] });
+    if (count || addresses || list) {
       deps.repo.setMeta('dataDeletedAt', at);
-      deps.repo.log({ at, level: 'info', event: 'data_deleted', detail: `${count} claims anonymized` });
+      deps.repo.log({
+        at,
+        level: 'info',
+        event: 'data_deleted',
+        detail: `${count} claims anonymized, ${addresses} child addresses and ${list} listed addresses cleared`,
+      });
     }
     return count;
   });

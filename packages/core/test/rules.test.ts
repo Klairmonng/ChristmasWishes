@@ -38,8 +38,13 @@ describe('createClaim', () => {
     expect(second).toEqual({ ok: false, error: 'child_taken' });
   });
 
-  it('enforces the per-donor limit by phone or email', () => {
+  it('has no per-donor limit by default', () => {
     const t = makeDeps();
+    for (const childCode of ['CW-001', 'CW-002']) expect(claim(t.deps, { childCode }).ok).toBe(true);
+  });
+
+  it('enforces a per-donor limit by phone or email when one is set', () => {
+    const t = makeDeps({ maxClaimsPerDonor: 1 });
     expect(claim(t.deps).ok).toBe(true);
     expect(claim(t.deps, { childCode: 'CW-002', email: 'new@example.com' })).toEqual({ ok: false, error: 'donor_limit' });
     expect(claim(t.deps, { childCode: 'CW-002', phone: '0899 111 222' })).toEqual({ ok: false, error: 'donor_limit' });
@@ -49,6 +54,11 @@ describe('createClaim', () => {
     const t = makeDeps({ maxClaimsPerDonor: 2 });
     expect(claim(t.deps).ok).toBe(true);
     expect(claim(t.deps, { childCode: 'CW-002' }).ok).toBe(true);
+  });
+
+  it('treats a missing or negative limit as no limit', () => {
+    expect(makeDeps({ maxClaimsPerDonor: -3 }).deps.repo.getSettings().maxClaimsPerDonor).toBe(0);
+    expect(makeDeps({ maxClaimsPerDonor: Number.NaN }).deps.repo.getSettings().maxClaimsPerDonor).toBe(0);
   });
 
   it('is idempotent for retries', () => {
@@ -133,7 +143,7 @@ describe('confirm / status / cancel', () => {
   });
 
   it('status view has a timeline and cancel flag', () => {
-    const t = makeDeps();
+    const t = makeDeps({ donorCancellation: true });
     const r = claim(t.deps);
     if (!r.ok) throw new Error();
     const s = getStatus(t.deps, r.value.statusToken);
@@ -144,7 +154,7 @@ describe('confirm / status / cancel', () => {
   });
 
   it('donor can cancel; data is anonymized and the child released', () => {
-    const t = makeDeps();
+    const t = makeDeps({ donorCancellation: true });
     const r = claim(t.deps);
     if (!r.ok) throw new Error();
     const res = cancelClaim(t.deps, r.value.statusToken);
@@ -157,8 +167,23 @@ describe('confirm / status / cancel', () => {
     expect(listChildren(t.deps).stats.available).toBe(2);
   });
 
-  it('cannot cancel once collected', () => {
+  it('cannot cancel when online cancellation is off (the default)', () => {
     const t = makeDeps();
+    const r = claim(t.deps);
+    if (!r.ok) throw new Error();
+    expect(cancelClaim(t.deps, r.value.statusToken)).toEqual({ ok: false, error: 'not_cancellable' });
+    const s = getStatus(t.deps, r.value.statusToken);
+    expect(s.ok && s.value.canCancel).toBe(false);
+    expect(t.data.claims[0]!.status).toBe('reserved');
+    confirmClaim(t.deps, t.data.claims[0]!.confirmToken);
+    const mail = t.emails.find((e) => e.kind === 'confirmed')!;
+    // The confirmation email (Bulgarian here) asks donors to write instead of pointing to a cancel button.
+    expect(mail.text).not.toContain('да се откажете');
+    expect(mail.text).toContain('кажете ни');
+  });
+
+  it('cannot cancel once collected', () => {
+    const t = makeDeps({ donorCancellation: true });
     const r = claim(t.deps);
     if (!r.ok) throw new Error();
     t.data.claims[0]!.status = 'collected';

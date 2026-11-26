@@ -14,7 +14,8 @@ const t = DICTS[lang];
     <h1>{t.faq.title}</h1>
     {
       t.faq.items.map((item, i) => (
-        <details open={i === 0}>
+        // Items with onlyWhen stay hidden unless that setting is on (see scripts/common.ts).
+        <details open={i === 0} data-only-when={'onlyWhen' in item ? item.onlyWhen : undefined} hidden={'onlyWhen' in item}>
           <summary>{item.q}</summary>
           <p>{item.a}</p>
           {i === 1 && <p class="muted" id="budget-hint" />}
