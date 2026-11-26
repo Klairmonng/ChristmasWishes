@@ -5,7 +5,6 @@ dist/
 .local/
 .dev.vars
 .clasprc.json
-.clasp.json
 *.log
 test-results/
 playwright-report/

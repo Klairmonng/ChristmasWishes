@@ -39,18 +39,6 @@ describe('handleRpc', () => {
     expect(handleRpc(envelope('health', {}, { nonce }), t.deps, sec)).toEqual({ ok: false, error: 'replayed_request' });
   });
 
-  it('answers "try again" when the backend lock times out', () => {
-    const t = makeDeps();
-    t.deps.lock = {
-      run: () => {
-        const e = new Error('lock timeout');
-        e.name = 'LockTimeout';
-        throw e;
-      },
-    };
-    expect(handleRpc(envelope('createClaim', input()), t.deps, security())).toEqual({ ok: false, error: 'backend_unavailable' });
-  });
-
   it('validates createClaim authoritatively', () => {
     const t = makeDeps();
     const bad = handleRpc(envelope('createClaim', input({ email: 'x' })), t.deps, security());

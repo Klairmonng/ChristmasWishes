@@ -52,8 +52,12 @@ export function buildEmailData(
   settings: Settings,
 ): EmailData {
   const cat = CATALOGS[claim.lang];
-  // No `URL` here: Apps Script doesn't have it.
-  const host = /^[a-z][a-z0-9+.-]*:\/\/([^/?#]+)/i.exec(siteUrl)?.[1] ?? siteUrl;
+  let host = siteUrl;
+  try {
+    host = new URL(siteUrl).host;
+  } catch {
+    /* keep raw */
+  }
   return {
     status: claim.status,
     donorName: claim.donorName,
