@@ -90,6 +90,8 @@ export function handleRpc(bodyText: string, deps: Deps, sec: RpcSecurity): Resul
         return err('bad_request');
     }
   } catch (e) {
+    // Another request held the lock too long: the Worker answers "try again in a minute".
+    if (e instanceof Error && e.name === 'LockTimeout') return err('backend_unavailable');
     try {
       deps.repo.log({
         at: new Date(sec.realNow()).toISOString(),

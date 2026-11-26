@@ -1,0 +1,4 @@
+{
+  "scriptId": "<Script ID from the Sheet: Extensions > Apps Script > Project Settings>",
+  "rootDir": "dist"
+}
