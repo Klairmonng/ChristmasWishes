@@ -3,7 +3,7 @@ import { copyFileSync, mkdirSync } from 'node:fs';
 import { build } from 'esbuild';
 
 /** Exports of src/main.ts that Apps Script calls by name (web app, triggers, menu). */
-const ENTRY_POINTS = ['doPost', 'doGet', 'runJob', 'setup', 'onOpen', 'menuRunJob', 'menuFillCodes', 'menuSortClaims'];
+const ENTRY_POINTS = ['doPost', 'doGet', 'runJob', 'onSheetEdit', 'setup', 'onOpen', 'menuRunJob', 'menuFillCodes', 'menuSortClaims'];
 
 mkdirSync('dist', { recursive: true });
 await build({

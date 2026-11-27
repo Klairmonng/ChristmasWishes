@@ -32,6 +32,8 @@ type Sheet = GoogleAppsScript.Spreadsheet.Sheet;
 
 const TIME_ZONE = 'Europe/Sofia';
 const JOB_FUNCTION = 'runJob';
+const EDIT_FUNCTION = 'onSheetEdit';
+// Every minute would use up the free account's 90 minutes of trigger time a day; edits run the job right away.
 const JOB_MINUTES = 5;
 const PROTECTION_NOTE = 'Christmas Wishes: managed by the script';
 
@@ -61,6 +63,7 @@ export function runSetup(ctx: GasContext): string[] {
   formatMessages(messages);
   warnOnly(log, []);
   ensureJobTrigger(done);
+  ensureEditTrigger(ss, done);
 
   repo.refresh();
   const codes = repo.fillChildCodes();
@@ -246,4 +249,12 @@ function ensureJobTrigger(done: string[]) {
   for (const t of existing) ScriptApp.deleteTrigger(t);
   ScriptApp.newTrigger(JOB_FUNCTION).timeBased().everyMinutes(JOB_MINUTES).create();
   done.push(`Job trigger: every ${JOB_MINUTES} min`);
+}
+
+function ensureEditTrigger(ss: GoogleAppsScript.Spreadsheet.Spreadsheet, done: string[]) {
+  const existing = ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === EDIT_FUNCTION);
+  if (existing.length === 1) return;
+  for (const t of existing) ScriptApp.deleteTrigger(t);
+  ScriptApp.newTrigger(EDIT_FUNCTION).forSpreadsheet(ss).onEdit().create();
+  done.push('Edit trigger: the job runs right after changes in the Sheet');
 }
