@@ -30,8 +30,8 @@ export class WishesStore extends DurableObject<Env> {
     return report;
   }
 
-  adminSnapshot(identity: string) {
-    return this.core.snapshot(identity);
+  adminSnapshot(identity: string, exported?: 'children' | 'claims') {
+    return this.core.snapshot(identity, exported);
   }
 
   /** An organizer's form on /admin. Emails it causes go out before the page reloads. */

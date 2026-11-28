@@ -8,7 +8,7 @@
     "dev": "wrangler dev --ip 0.0.0.0 --port 8787",
     "predev:sheet": "node -e \"if(!require('fs').existsSync('.dev.vars.sheet')){console.error('Missing apps/worker/.dev.vars.sheet. Copy .dev.vars.sheet.example and fill it in.');process.exit(1)}\"",
     "dev:sheet": "wrangler dev --env sheet --ip 0.0.0.0 --port 8787",
-    "dev:cf": "wrangler dev --env cf --ip 0.0.0.0 --port 8787 --test-scheduled"
+    "dev:cf": "wrangler dev --env cf --ip 127.0.0.1 --port 8787 --test-scheduled"
   },
   "dependencies": {
     "@cw/core": "*"

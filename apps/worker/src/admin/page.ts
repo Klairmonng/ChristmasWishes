@@ -27,7 +27,8 @@ export const esc = (v: unknown) =>
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 
 const FIELD_LABELS: Record<FormField, string> = {
   phone: 'Phone',
@@ -141,7 +142,7 @@ ${FORM_FIELDS.map((f) => `<label>${FIELD_LABELS[f]}<select name="field_${f}">${F
 }
 
 const pageLink = (site: string, lang: Lang, page: string, token: string) =>
-  `${esc(site)}${lang === 'bg' ? '' : '/' + lang}/${page}/#${esc(token)}`;
+  `${esc(site)}${lang === 'bg' ? '' : '/' + esc(lang)}/${page}/#${esc(token)}`;
 
 export function renderAdminPage(snap: AdminSnapshot): string {
   const { settings: s, claims, children, csrf } = snap;
@@ -210,7 +211,7 @@ ${form(csrf, `/admin/claims/${c.id}/decline`, '<button class="secondary">Decline
         `<b>${esc(c.code)}</b>
 <input type="text" name="firstName" value="${esc(c.firstName)}" size="10">
 <input type="text" name="firstNameLatin" value="${esc(c.firstNameLatin ?? '')}" placeholder="latin (optional)" size="10">
-<input type="number" name="age" value="${c.age}" min="0" max="18" class="w4">
+<input type="number" name="age" value="${esc(c.age)}" min="0" max="18" class="w4">
 <select name="category">${CATEGORIES.map((k) => `<option ${k === c.category ? 'selected' : ''}>${k}</option>`).join('')}</select>
 <input type="text" name="wishBg" value="${esc(c.wish.bg)}" size="28">
 <input type="text" name="wishMk" value="${esc(c.wish.mk ?? '')}" placeholder="MK" size="22">
@@ -218,7 +219,7 @@ ${form(csrf, `/admin/claims/${c.id}/decline`, '<button class="secondary">Decline
 <label><input type="checkbox" name="published" ${c.published ? 'checked' : ''}> published</label>
 <select name="address" title="address (internal)">${addressOptions(s.childAddresses, c.address ?? '')}</select>
 <label><input type="checkbox" name="guardianConsent" ${c.guardianConsent ? 'checked' : ''}> consent</label>
-<span class="pill">${childState(claims, c.code, s.organizerApproval)}</span>${waiting ? ` <span class="pill pending">${waiting} waiting</span>` : ''}
+<span class="pill">${esc(childState(claims, c.code, s.organizerApproval))}</span>${waiting ? ` <span class="pill pending">${waiting} waiting</span>` : ''}
 <button class="secondary">Save</button>`,
         'row',
       )}</td></tr>`;
@@ -264,6 +265,7 @@ ${localTools}
 <section id="outbox"><h2>Emails and SMS</h2><p class="muted">Waiting: ${counts.queued + counts.sending} · sent: ${counts.sent} · failed: ${counts.failed}. Failed messages are tried again for about two hours. Sent messages keep only a shortened address and are removed after 30 days.</p>
 <table><tr><th>Time</th><th>Channel</th><th>To</th><th>Kind</th><th>Subject</th><th>Status</th><th></th></tr>${outboxRows || '<tr><td colspan="7" class="muted">Nothing sent yet.</td></tr>'}</table></section>
 <section id="log"><h2>Warnings and errors</h2>${snap.log.length ? `<pre>${esc(snap.log.map((e) => `${fmt(e.at)}  ${e.level}  ${e.event}  ${e.claimId ?? ''}  ${e.detail ?? ''}`).join('\n'))}</pre>` : '<p class="muted">None.</p>'}</section>
+<section id="audit"><h2>Recent changes</h2><p class="muted">Changes and CSV downloads on this page, with who made them. If you see one nobody remembers, tell the other organizers.</p>${snap.audit.length ? `<pre>${esc(snap.audit.map((e) => `${fmt(e.at)}  ${e.event}  ${e.claimId ?? ''}  ${e.detail ?? ''}`).join('\n'))}</pre>` : '<p class="muted">None yet.</p>'}</section>
 <section id="settings"><h2>Settings</h2>${settingsForm(s, csrf)}</section>
 <section id="emails"><h2>Email texts</h2>${emailTextsSection(s, csrf)}</section>
 <section id="children"><h2>Children (${children.length})</h2><table>${childRows}</table>

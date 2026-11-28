@@ -139,6 +139,62 @@ Good to know:
 
 Setting up the website (Cloudflare) will be added here.
 
+## The Cloudflare version: keeping the admin page safe
+
+In the Cloudflare version there is no Google Sheet. Organizers use the page `/admin` on the website instead. It
+shows donor names, phone numbers, emails and children's addresses, so only organizers may open it.
+
+### Try it on your computer
+
+1. In PowerShell, go to the project folder and run:
+   ```powershell
+   npm run local:cf
+   ```
+2. Open http://localhost:8787 for the site and http://localhost:8787/admin for the admin page. On your own
+   computer the admin page opens without a login. The site starts with made-up test children.
+
+Good to know:
+
+- Use only test data on your computer.
+- The site only answers on this computer. Do not change it to answer on your network (`--ip 0.0.0.0`): a
+  Cloudflare test tool on the same address can read and change all data without a login.
+- To try the site on a phone, run `cloudflared tunnel --url http://localhost:8787` and open the address it
+  prints. The admin page is refused through that address; open it on the computer. Do not add
+  `--http-host-header` to that command.
+
+### Before the site goes online
+
+The website checks the organizer's login on every visit to `/admin`. If something below is missing or wrong,
+`/admin` shows "Forbidden" and stays closed.
+
+1. In the Cloudflare dashboard, open **Zero Trust**, then **Access**, **Applications**, and add a
+   **Self-hosted** application for your website address with the path `admin`. It must cover `/admin` and
+   everything under it.
+2. Add one policy: **Allow**, and under **Include** choose **Emails** and type each organizer's email address.
+   Do not use **Everyone**, and do not allow a whole email provider such as gmail.com or abv.bg.
+3. Set the **session duration** to 24 hours or less.
+4. Copy the application's **Application Audience (AUD) tag** and your team domain
+   (`yourteam.cloudflareaccess.com`).
+5. In `apps\worker\wrangler.jsonc`, under `production`, fill in:
+   - `ACCESS_AUD`: the AUD tag
+   - `ACCESS_TEAM_DOMAIN`: the team domain
+   - `ADMIN_EMAILS`: the same organizer email addresses, separated by commas. This is required: the admin
+     page refuses everyone while it is empty. `@yourdomain.org` lets in everyone with an address at your own
+     domain. Entries for free providers such as `@gmail.com` are ignored.
+6. Leave `workers_dev` and `preview_urls` set to `false`, so the site has no second address without the login.
+7. In the Cloudflare dashboard, for your domain, turn on **Always Use HTTPS**.
+8. Check it: open `/admin` in a private browser window. It must ask you to log in. Then try an email address
+   that is not on the list: it must be refused.
+
+While the campaign runs:
+
+- The admin page has a **Recent changes** list with every change and CSV download, and who made it. Look at
+  it from time to time.
+- When an organizer stops helping, remove their address from the Access policy and from `ADMIN_EMAILS`,
+  deploy again, and in Zero Trust end their session (**Users**, choose the person, **Revoke session**).
+- CSV files contain donor data. Delete them when you no longer need them, and at the latest on the data
+  deletion date.
+
 ## Updating the script later
 
 1. Download the new files (Part 1, steps 1 and 3) and run `npm install` again.

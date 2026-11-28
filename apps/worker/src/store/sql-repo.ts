@@ -191,6 +191,20 @@ export class SqlRepo implements Repo {
       .map(toLogEntry);
   }
 
+  /** Newest first, only these events. */
+  recentEvents(events: readonly string[], limit: number): LogEntry[] {
+    if (!events.length) return [];
+    const marks = events.map(() => '?').join(', ');
+    return this.sql
+      .exec<{ at: string; level: string; event: string; claim_id: string; detail: string }>(
+        `SELECT at, level, event, claim_id, detail FROM log WHERE event IN (${marks}) ORDER BY id DESC LIMIT ?`,
+        ...events,
+        limit,
+      )
+      .toArray()
+      .map(toLogEntry);
+  }
+
   private meta(): Map<string, string> {
     if (!this.metaCache) {
       const rows = this.sql.exec<{ key: string; value: string }>('SELECT key, value FROM meta').toArray();

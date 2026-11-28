@@ -29,6 +29,7 @@ and give the gift; organizers collect and deliver. BG (default), MK, EN. GDPR ap
 - Child address internal only, picked from `childAddresses` list; cleared with the list on data deletion date.
 - Email texts editable per kind+lang (`settings.emailTexts`); greeting/buttons/footer fixed so links can't break.
 - Local admin is only a test stand-in; in production the Google Sheet is the admin panel.
+- Cloudflare /admin: Access JWT checked in the Worker; outside local `ADMIN_EMAILS` is required (free-mail `@domains` ignored). Local bypass only for loopback requests without proxy headers, and `local:cf` binds 127.0.0.1 because wrangler's Explorer API on the same port reads and writes DO storage. Never bind it to 0.0.0.0.
 
 ## How we work
 - Run /record at the end of each train of thought. Start new windows with /handoff.

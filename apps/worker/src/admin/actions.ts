@@ -42,7 +42,8 @@ export function applyAdminAction(core: StoreCore, path: string, form: URLSearchP
     const n = Number(raw);
     return raw !== null && raw.trim() !== '' && Number.isFinite(n) && n >= 0 ? n : fallback;
   };
-  const str = (k: string) => (form.get(k) ?? '').trim();
+  // Length limits keep one mistyped paste from filling the store or the public children list.
+  const str = (k: string, max = 500) => (form.get(k) ?? '').trim().slice(0, max);
   const at = () => new Date(core.now()).toISOString();
   const audit = (event: string, detail: string, claimId?: string) =>
     repo.log({ at: at(), level: 'info', event, detail: `${detail} (${identity})`.slice(0, 200), ...(claimId ? { claimId } : {}) });
@@ -51,10 +52,11 @@ export function applyAdminAction(core: StoreCore, path: string, form: URLSearchP
     const s = repo.getSettings();
     const handoffModes = (form.getAll('handoffModes') as HandoffMode[]).filter((m) => HANDOFF_MODES.includes(m));
     const lines = (k: string) =>
-      str(k)
+      (form.get(k) ?? '')
         .split(/\r?\n/)
-        .map((x) => x.trim())
-        .filter(Boolean);
+        .map((x) => x.trim().slice(0, 200))
+        .filter(Boolean)
+        .slice(0, 500);
     const next: Partial<Settings> = {
       campaignOpen: bool('campaignOpen'),
       deadline: DATE.test(str('deadline')) ? str('deadline') : s.deadline,
@@ -179,8 +181,8 @@ export function applyAdminAction(core: StoreCore, path: string, form: URLSearchP
       if (!form.has(`subject_${lang}`)) continue;
       // Only the parts that differ from the built-in text are saved, so the rest keeps following Settings.
       const builtIn = defaultEmailText(kind, lang, current);
-      const subject = str(`subject_${lang}`).replace(/\s+/g, ' ');
-      const body = (form.get(`body_${lang}`) ?? '').replace(/\r\n?/g, '\n').trim();
+      const subject = str(`subject_${lang}`, 200).replace(/\s+/g, ' ');
+      const body = (form.get(`body_${lang}`) ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 10_000);
       const text = { subject: subject === builtIn.subject ? '' : subject, body: body === builtIn.body ? '' : body };
       if (text.subject || text.body) texts[key] = text;
       else delete texts[key];

@@ -1,10 +1,10 @@
 # Todo
 ## Now
 - Work branch is now `feature-cloudflare-admin` (from `dev`; `feature/...` is impossible because a `feature` branch exists). Old `origin/cloudflare-backend` (955add3) is stale; delete it only if the user agrees. PRs target `dev`. Leave `sheet-job-on-edit` files alone.
-- Demo side by side with the Sheet (8787): `npm run local:cloudflare` on another port (e.g. 8789), 25 seed children, emails captured (EMAIL_PROVIDER=log), admin bypass only when ENVIRONMENT=local on localhost, works via `cloudflared tunnel --url http://localhost:8789`; README demo steps; then tell session local_95f92f94 the command and port.
-- Cloudflare backend: smoke-test `npm run local:cf` (offer, approve, emails in admin, `/__scheduled`); fix issues.
-- Tests: `apps/worker/test/store.test.ts` (StoreCore, outbox, Brevo payload, admin actions, CSV) and `admin-handler.test.ts` (Access, local bypass, Origin, CSRF); DO path in `apps/worker/test/api.test.ts`.
-- README: "Website on Cloudflare" section (account, Turnstile, Access app on /admin, AUD, Brevo, secrets, deploy), plain style.
+- Demo side by side with the Sheet (8787): `npm run local:cloudflare` on another port (e.g. 8789), 25 seed children, emails captured (EMAIL_PROVIDER=log), bind 127.0.0.1 only, site via `cloudflared tunnel --url http://localhost:8789`; /admin is refused through the tunnel by design (open it on the computer); README demo steps; then tell session local_95f92f94 the command and port.
+- Tests: DO path in `apps/worker/test/api.test.ts`.
+- README: rest of "Website" (account, Turnstile, Brevo, secrets, deploy). The admin security part is written ("The Cloudflare version: keeping the admin page safe").
+- Before going live: verify on the real account that the Access app covers `/admin` and `/admin/*` (one path or two), and that session revoke works as the README says.
 - ADR-004 in `.10x/adrs/` for the Durable Object backend; list what needs the user's Cloudflare account.
 - Ask the user before opening a PR from `cloudflare-backend` into `dev`.
 - PR #2 (google-sheets-backend into dev): handled in another session.
@@ -24,4 +24,5 @@
 - Privacy notice must name Cloudflare as the storage processor if the Cloudflare backend is chosen.
 
 ## Done (last session)
-- Cloudflare backend first pass: DO repo, outbox + Brevo, admin port with Access JWT + CSRF, CSV export, cron, wrangler envs; typecheck and 162 tests green; pushed.
+- Smoke test of `local:cf` under wrangler dev: offer, approve, emails, cron all work.
+- Admin security pass (see history.md 2026-11-29); `store.test.ts`, `admin-handler.test.ts`; 188 tests green.

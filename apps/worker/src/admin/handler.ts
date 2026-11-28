@@ -1,13 +1,14 @@
 import type { Env } from '../env';
 import { listFromVar } from '../store/senders';
 import type { AdminSnapshot } from '../store/core';
-import { verifyAccess } from './access';
+import { adminAllowlist, verifyAccess } from './access';
 import { claimsCsv, childrenCsv } from './csv';
 import { ADMIN_CSS, renderAdminPage } from './page';
 
 /** What the admin handler needs from the store (the Durable Object stub, or a fake in tests). */
 export interface AdminStore {
-  adminSnapshot(identity: string): Promise<AdminSnapshot>;
+  /** `exported`: the snapshot is for a CSV download, which is written to the audit log. */
+  adminSnapshot(identity: string, exported?: 'children' | 'claims'): Promise<AdminSnapshot>;
   adminAction(identity: string, csrf: string, path: string, form: [string, string][]): Promise<{ ok: boolean; section?: string; error?: string }>;
   emailPreview(kind: string, lang: string): Promise<string | null>;
   outboxContent(id: number): Promise<{ html: string; text: string } | null>;
@@ -27,27 +28,56 @@ const BASE_HEADERS: Record<string, string> = {
   'Referrer-Policy': 'no-referrer',
   'X-Robots-Tag': 'noindex, nofollow',
   'X-Frame-Options': 'DENY',
+  'Strict-Transport-Security': 'max-age=31536000',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
 };
 const PAGE_CSP = "default-src 'none'; style-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
-// Email HTML uses inline styles; no scripts are allowed anywhere.
-const EMAIL_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+// Email HTML uses inline styles. No scripts, no forms, no remote images (they would tell a stranger
+// who opened the preview), and `sandbox` gives the page no access to the admin's session.
+const EMAIL_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; sandbox";
 
 const respond = (status: number, body: string, type: string, extra: Record<string, string> = {}) =>
   new Response(body, { status, headers: { ...BASE_HEADERS, 'Content-Type': type, ...extra } });
 const text = (status: number, body: string) => respond(status, body, 'text/plain; charset=utf-8');
 
-const isLocalHost = (url: URL) => url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '[::1]';
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+const LOOPBACK_IPS = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+/** Added by tunnels and proxies (cloudflared, ngrok, a router). Any of them means the request came from outside. */
+const PROXY_HEADERS = ['x-forwarded-for', 'x-forwarded-host', 'forwarded', 'x-real-ip', 'cf-ray', 'cf-visitor', 'cdn-loop', 'cf-warp-tag-id', 'cf-ipcountry'];
+
+/**
+ * A request made on this computer, not through a tunnel or from the network.
+ * Whoever can reach the port can fake every header, so this is only the second line of defence;
+ * the first is that `npm run local:cf` listens on 127.0.0.1 alone.
+ */
+export function isLocalRequest(req: Request): boolean {
+  if (!LOOPBACK_HOSTS.has(new URL(req.url).hostname)) return false;
+  const ip = req.headers.get('CF-Connecting-IP');
+  if (ip && !LOOPBACK_IPS.has(ip)) return false;
+  return !PROXY_HEADERS.some((h) => req.headers.has(h));
+}
 
 /** Who is asking: verified by the Cloudflare Access token. Local development on this computer needs none. */
 export async function adminIdentity(req: Request, env: Env, fetchFn: typeof fetch): Promise<{ ok: true; identity: string } | { ok: false; reason: string }> {
-  const url = new URL(req.url);
-  if (env.ENVIRONMENT === 'local' && isLocalHost(url) && !env.ACCESS_AUD) return { ok: true, identity: 'local' };
+  const local = env.ENVIRONMENT === 'local';
+  if (local && !env.ACCESS_AUD && isLocalRequest(req)) return { ok: true, identity: 'local' };
   return verifyAccess(
     req.headers.get('Cf-Access-Jwt-Assertion'),
-    { teamDomain: env.ACCESS_TEAM_DOMAIN ?? '', aud: env.ACCESS_AUD ?? '', allowed: listFromVar(env.ADMIN_EMAILS) },
+    {
+      teamDomain: env.ACCESS_TEAM_DOMAIN ?? '',
+      aud: env.ACCESS_AUD ?? '',
+      allowed: adminAllowlist(listFromVar(env.ADMIN_EMAILS)),
+      requireAllowed: !local,
+    },
     fetchFn,
   );
 }
+
+/** Same media type a browser form sends, ignoring parameters such as charset. */
+const isFormPost = (req: Request) =>
+  (req.headers.get('Content-Type') ?? '').split(';')[0]!.trim().toLowerCase() === 'application/x-www-form-urlencoded';
 
 /** Form posts must come from this site (browsers send Origin on POST; Sec-Fetch-Site as a fallback). */
 export function sameOrigin(req: Request): boolean {
@@ -61,7 +91,16 @@ export async function handleAdmin(req: Request, env: Env, deps: AdminDeps): Prom
   const path = url.pathname.replace(/\/+$/, '') || '/admin';
 
   const who = await adminIdentity(req, env, deps.fetch);
-  if (!who.ok) return text(403, `Forbidden: ${who.reason}.`);
+  if (!who.ok) {
+    // The reason helps a stranger probe the setup, so the live site keeps it in the Worker logs.
+    console.warn('[admin] refused:', who.reason);
+    return text(
+      403,
+      env.ENVIRONMENT === 'local'
+        ? `Forbidden: ${who.reason}.`
+        : 'Forbidden. Organizers: open /admin again and sign in. The site admin can find the reason in the Worker logs.',
+    );
+  }
   const store = deps.store();
 
   try {
@@ -70,7 +109,7 @@ export async function handleAdmin(req: Request, env: Env, deps: AdminDeps): Prom
       if (path === '/admin/admin.css') return respond(200, ADMIN_CSS, 'text/css; charset=utf-8');
       const exp = path.match(/^\/admin\/export\/(children|claims)\.csv$/);
       if (exp) {
-        const snap = await store.adminSnapshot(who.identity);
+        const snap = await store.adminSnapshot(who.identity, exp[1] as 'children' | 'claims');
         const day = snap.now.slice(0, 10);
         return respond(200, exp[1] === 'children' ? childrenCsv(snap) : claimsCsv(snap), 'text/csv; charset=utf-8', {
           'Content-Disposition': `attachment; filename="${exp[1]}-${day}.csv"`,
@@ -94,6 +133,8 @@ export async function handleAdmin(req: Request, env: Env, deps: AdminDeps): Prom
 
     if (req.method === 'POST') {
       if (!sameOrigin(req)) return text(403, 'Forbidden: the form came from another site.');
+      if (!isFormPost(req)) return text(415, 'Only the forms on this page can be sent here.');
+      if (Number(req.headers.get('Content-Length') ?? 0) > MAX_FORM) return text(413, 'Too large.');
       const body = await req.text();
       if (body.length > MAX_FORM) return text(413, 'Too large.');
       const form = new URLSearchParams(body);

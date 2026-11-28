@@ -1,6 +1,16 @@
 # History
 (newest first)
 
+## 2026-11-29: Cloudflare admin smoke test and security pass
+- Did: ran `wrangler dev --env cf` (offer, CSRF negatives, approve, outbox, `/__scheduled` all fine); hardened `/admin` (`apps/worker/src/admin/handler.ts`, `access.ts`, `actions.ts`, `page.ts`, `store/core.ts`); new tests `store.test.ts`, `admin-handler.test.ts`, helper `store-helpers.ts`; README section on keeping /admin safe.
+- Decided: `ADMIN_EMAILS` required outside local and free-mail `@domain` entries ignored, because a too-wide Access policy (Everyone + one-time PIN) would otherwise open /admin.
+- Decided: local bypass needs loopback Host, loopback or absent CF-Connecting-IP, and no proxy headers; `dev:cf` binds 127.0.0.1; `cf` env has `workers_dev`/`preview_urls` off.
+- Decided: 403s on the live site give no reason (logged instead); admin responses add HSTS, COOP, CORP, Permissions-Policy; email previews get CSP `sandbox` and no remote images; POSTs must be form-encoded and under 200 kB; admin fields length-capped.
+- Decided: audit trail visible on /admin ("Recent changes"), CSV downloads logged; email addresses and phone numbers redacted from send errors before they reach the log or outbox.
+- Learned: in wrangler dev, `request.url` follows the client's Host header and a client-sent `CF-Connecting-IP` is passed through, so no header proves a request is local.
+- Learned: wrangler dev serves a Local Explorer API at `/cdn-cgi/local/explorer/api` on the same port; it runs SQL on DO storage and is guarded only by a Host check.
+- Learned: `node:sqlite` `StatementSync.columns()` needs Node 22.16+; `all()` works for every statement, so the test adapter uses only that (this machine has Node 22.14).
+
 ## 2026-11-26: All-Cloudflare backend (Durable Object), first pass
 - Did: branch `cloudflare-backend` from `origin/google-sheets-backend`; `dispatchRpc` in `packages/core/src/rpc.ts`; DO store in `apps/worker/src/store/*`; admin on the Worker in `apps/worker/src/admin/*`; `backend.ts` switch; cron in `index.ts`; `wrangler.jsonc` envs `cf` and `production`; `npm run local:cf`; tests `sql-repo.test.ts`, `access.test.ts` (162 pass).
 - Decided: SQLite Durable Object, not D1, because its SQL API is synchronous like core's Repo and one object = one lock.

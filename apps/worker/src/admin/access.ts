@@ -8,9 +8,28 @@ export interface AccessConfig {
   teamDomain: string;
   /** The Access application's Application Audience (AUD) tag. */
   aud: string;
-  /** Emails or @domains allowed in. Empty: whoever Access lets in. */
+  /** Emails or @domains allowed in. Empty: whoever Access lets in (local testing only, see `requireAllowed`). */
   allowed: string[];
+  /**
+   * Refuse everyone while `allowed` is empty. On for the live site, so a too-wide Access policy
+   * (for example "everyone with a one-time PIN") can't open /admin on its own.
+   */
+  requireAllowed?: boolean;
 }
+
+/**
+ * Free mail providers. "@gmail.com" in ADMIN_EMAILS would let in everyone with a Gmail address,
+ * so such entries are ignored; list those organizers one by one instead.
+ */
+export const PUBLIC_MAIL_DOMAINS: ReadonlySet<string> = new Set([
+  'gmail.com', 'googlemail.com', 'yahoo.com', 'yahoo.co.uk', 'ymail.com', 'outlook.com', 'hotmail.com', 'live.com',
+  'msn.com', 'icloud.com', 'me.com', 'mac.com', 'aol.com', 'proton.me', 'protonmail.com', 'pm.me', 'gmx.com', 'gmx.net',
+  'gmx.de', 'web.de', 'mail.com', 'zoho.com', 'yandex.com', 'yandex.ru', 'mail.ru', 'abv.bg', 'mail.bg', 'dir.bg',
+]);
+
+/** ADMIN_EMAILS without entries that would let in a whole free mail provider. */
+export const adminAllowlist = (entries: string[]) =>
+  entries.filter((e) => !(e.startsWith('@') && PUBLIC_MAIL_DOMAINS.has(e.slice(1))));
 
 export type AccessResult = { ok: true; identity: string } | { ok: false; reason: string };
 
@@ -87,6 +106,7 @@ export async function verifyAccess(
 ): Promise<AccessResult> {
   const team = normalizeTeamDomain(cfg.teamDomain);
   if (!team || !cfg.aud.trim()) return { ok: false, reason: 'Access is not configured (ACCESS_TEAM_DOMAIN, ACCESS_AUD)' };
+  if (cfg.requireAllowed && !cfg.allowed.length) return { ok: false, reason: 'ADMIN_EMAILS is empty' };
   if (!token) return { ok: false, reason: 'no Access token' };
   const parts = token.split('.');
   if (parts.length !== 3) return { ok: false, reason: 'malformed token' };

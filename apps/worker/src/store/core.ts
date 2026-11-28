@@ -56,6 +56,8 @@ export interface AdminSnapshot {
   children: Child[];
   claims: Claim[];
   log: LogEntry[];
+  /** Recent organizer changes and downloads, newest first. */
+  audit: LogEntry[];
   outbox: OutboxView[];
   outboxCounts: Record<OutboxStatus, number>;
   nextCode: string;
@@ -65,6 +67,24 @@ export interface AdminSnapshot {
 const DAY = 86_400_000;
 const hex = (bytes: ArrayBuffer | Uint8Array) =>
   [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+/** Log events written by organizer actions on /admin (see `applyAdminAction`), shown as "Recent changes". */
+export const AUDIT_EVENTS = [
+  'settings_changed',
+  'child_added',
+  'child_changed',
+  'claim_status_by_admin',
+  'email_text_changed',
+  'message_retry',
+  'data_exported',
+] as const;
+
+/**
+ * Provider errors can repeat the recipient. The log outlives the data deletion date, so email
+ * addresses and phone numbers are taken out before an error is stored.
+ */
+export const redactContacts = (s: string) =>
+  s.replace(/[^\s"'<>,;:()[\]]+@[^\s"'<>,;:()[\]]+/g, '[address]').replace(/\+?\d[\d\s-]{6,}\d/g, '[number]');
 
 /**
  * Everything the Durable Object does, without the Durable Object itself (so it runs in Node tests).
@@ -159,7 +179,7 @@ export class StoreCore {
         this.outbox.markSent(row.id, this.realNow(), keepsContent(this.cfg.send, row));
         sent++;
       } catch (e) {
-        const message = e instanceof Error ? e.message : String(e);
+        const message = redactContacts(e instanceof Error ? e.message : String(e));
         const attempts = row.attempts + 1;
         const last = this.outbox.markFailed(row.id, attempts, message, this.realNow());
         this.repo.log({
@@ -215,7 +235,11 @@ export class StoreCore {
     return out;
   }
 
-  async snapshot(identity: string): Promise<AdminSnapshot> {
+  /** `exported`: the snapshot is for a CSV download of donor data, which goes into the audit log. */
+  async snapshot(identity: string, exported?: 'children' | 'claims'): Promise<AdminSnapshot> {
+    if (exported === 'children' || exported === 'claims') {
+      this.repo.log({ at: new Date(this.now()).toISOString(), level: 'info', event: 'data_exported', detail: `${exported}.csv (${identity})`.slice(0, 200) });
+    }
     const csrf = await this.csrfToken(identity);
     const settings = this.repo.getSettings();
     const children = this.repo.listChildren();
@@ -230,6 +254,7 @@ export class StoreCore {
       children,
       claims: this.repo.listClaims(),
       log: this.repo.recentLog(['warn', 'error'], 30),
+      audit: this.repo.recentEvents(AUDIT_EVENTS, 30),
       outbox: this.outbox.recent(100).map(toView),
       outboxCounts: this.outbox.counts(),
       nextCode: nextChildCode(children, settings.childCodePrefix),

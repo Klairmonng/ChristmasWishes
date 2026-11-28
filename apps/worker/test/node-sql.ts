@@ -6,8 +6,8 @@ export function nodeSql(db = new DatabaseSync(':memory:')): Sql & { db: Database
   return {
     db,
     exec(query: string, ...bindings: unknown[]) {
-      const stmt = db.prepare(query);
-      const rows = stmt.columns().length ? stmt.all(...(bindings as never[])) : (stmt.run(...(bindings as never[])), []);
+      // all() also runs statements that return no rows (CREATE, INSERT, UPDATE) and gives [] for them.
+      const rows = db.prepare(query).all(...(bindings as never[]));
       return { toArray: () => rows.map((r) => ({ ...r })) as never[] };
     },
   };

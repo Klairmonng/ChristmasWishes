@@ -32,7 +32,12 @@
     },
     // `npm run local:cf`: the Cloudflare backend on this computer. Data stays in .wrangler/state.
     // Emails are only shown on http://localhost:8787/admin unless .dev.vars.cf sets up Brevo.
+    // It listens on 127.0.0.1 only: wrangler's local data explorer on the same port can read and change
+    // all data, and /admin needs no login here. Phones: use a cloudflared tunnel (README).
     "cf": {
+      // Local test settings (no login, test clock, Turnstile optional) must never get a public address.
+      "workers_dev": false,
+      "preview_urls": false,
       "vars": {
         "ENVIRONMENT": "local",
         "BACKEND": "do",
@@ -59,6 +64,8 @@
         "TURNSTILE_SITEKEY": "PASTE-TURNSTILE-SITE-KEY",
         "ACCESS_TEAM_DOMAIN": "PASTE-TEAM.cloudflareaccess.com",
         "ACCESS_AUD": "PASTE-ACCESS-AUD-TAG",
+        // Required: /admin refuses everyone while this is empty. Organizer emails, comma separated.
+        // "@yourdomain.org" works for your own domain; free providers such as @gmail.com are ignored.
         "ADMIN_EMAILS": "",
         "EMAIL_PROVIDER": "brevo",
         "EMAIL_FROM": "PASTE-SENDER-EMAIL",
