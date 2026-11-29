@@ -25,7 +25,9 @@ const MAX_FORM = 200_000;
 const BASE_HEADERS: Record<string, string> = {
   'Cache-Control': 'no-store',
   'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'no-referrer',
+  // Not `no-referrer`: with it, browsers that follow the standard strictly (Firefox) send `Origin: null` on
+  // the page's own form posts. `same-origin` still sends nothing to other sites.
+  'Referrer-Policy': 'same-origin',
   'X-Robots-Tag': 'noindex, nofollow',
   'X-Frame-Options': 'DENY',
   'Strict-Transport-Security': 'max-age=31536000',
@@ -79,10 +81,13 @@ export async function adminIdentity(req: Request, env: Env, fetchFn: typeof fetc
 const isFormPost = (req: Request) =>
   (req.headers.get('Content-Type') ?? '').split(';')[0]!.trim().toLowerCase() === 'application/x-www-form-urlencoded';
 
-/** Form posts must come from this site (browsers send Origin on POST; Sec-Fetch-Site as a fallback). */
+/**
+ * Form posts must come from this site. Browsers send Origin on POST, but some send `Origin: null` (for example
+ * after a strict Referrer-Policy). Then Sec-Fetch-Site decides: the browser sets it and pages can't change it.
+ */
 export function sameOrigin(req: Request): boolean {
   const origin = req.headers.get('Origin');
-  if (origin) return origin === new URL(req.url).origin;
+  if (origin && origin !== 'null') return origin === new URL(req.url).origin;
   return req.headers.get('Sec-Fetch-Site') === 'same-origin';
 }
 
@@ -92,11 +97,12 @@ export async function handleAdmin(req: Request, env: Env, deps: AdminDeps): Prom
 
   const who = await adminIdentity(req, env, deps.fetch);
   if (!who.ok) {
-    // The reason helps a stranger probe the setup, so the live site keeps it in the Worker logs.
+    // The reason helps a stranger probe the setup, so only someone at this computer sees it (local testing);
+    // everyone else, including visitors through a test tunnel, gets the live site's message.
     console.warn('[admin] refused:', who.reason);
     return text(
       403,
-      env.ENVIRONMENT === 'local'
+      env.ENVIRONMENT === 'local' && isLocalRequest(req)
         ? `Forbidden: ${who.reason}.`
         : 'Forbidden. Organizers: open /admin again and sign in. The site admin can find the reason in the Worker logs.',
     );

@@ -143,6 +143,11 @@ export class Outbox {
     return out;
   }
 
+  /** Deletes every message, sent or not (local testing: "Delete all data on this computer"). */
+  clear(): void {
+    this.sql.exec('DELETE FROM outbox');
+  }
+
   /**
    * Removes sent and failed rows older than 30 days, and every sent or failed row from before the data
    * deletion, so no donor address stays behind.

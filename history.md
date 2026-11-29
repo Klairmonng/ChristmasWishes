@@ -1,6 +1,15 @@
 # History
 (newest first)
 
+## 2026-11-29: Admin form fix, placeholder guide, empty local start, access guide
+- Did: admin `Referrer-Policy: same-origin` and `sameOrigin` accepts `Origin: null` only with `Sec-Fetch-Site: same-origin` (`apps/worker/src/admin/handler.ts`); placeholder guide table on /admin with live examples (`EMAIL_PLACEHOLDER_GUIDE`, `emailPlaceholderValues` in `packages/core/src/render.ts`, `StoreCore.placeholderExamples`); README placeholder table and tunnel steps; local store starts empty, local-only "Delete all data on this computer" (`/admin/delete-all`, tick box), "No children yet" hint, Sign out link (`/cdn-cgi/access/logout`); `docs/admin-access.md` step-by-step Access guide.
+- Decided: no auto-seeding of test children anywhere, because organizers add children by hand and the demo should look like the live site.
+- Decided: Access app needs both paths `admin` and `admin/*` (Cloudflare docs: a `/*` wildcard does not cover the parent path).
+- Learned: with `Referrer-Policy: no-referrer`, Chromium and Firefox both send `Origin: null` on same-origin form POSTs; every admin form was refused before the fix. Tests that set Origin by hand did not catch it.
+- Learned: on Windows, TaskStop ends only the bash wrapper of `npx wrangler dev`; the node and workerd children keep running and wrangler restarts workerd when it dies. Stop the whole tree with `taskkill /T /F /PID <npx pid>`.
+- Learned: cloudflared resolves `localhost` to `[::1]` first; with the site on 127.0.0.1 use `--url http://127.0.0.1:8787`.
+- Learned: new Zero Trust accounts do not have One-time PIN; it must be added under Integrations, Identity providers.
+
 ## 2026-11-29: Cloudflare admin smoke test and security pass
 - Did: ran `wrangler dev --env cf` (offer, CSRF negatives, approve, outbox, `/__scheduled` all fine); hardened `/admin` (`apps/worker/src/admin/handler.ts`, `access.ts`, `actions.ts`, `page.ts`, `store/core.ts`); new tests `store.test.ts`, `admin-handler.test.ts`, helper `store-helpers.ts`; README section on keeping /admin safe.
 - Decided: `ADMIN_EMAILS` required outside local and free-mail `@domain` entries ignored, because a too-wide Access policy (Everyone + one-time PIN) would otherwise open /admin.

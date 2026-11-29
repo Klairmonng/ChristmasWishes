@@ -2,16 +2,22 @@ import {
   buildEmailData,
   dispatchRpc,
   EMAIL_KINDS,
+  emailPlaceholderValues,
   emailTextKey,
   isLang,
+  LANGS,
   nextChildCode,
   renderEmail,
   tick,
   type Child,
   type Claim,
   type Deps,
+  type EmailData,
   type EmailKind,
+  type HandoffMode,
+  type Lang,
   type LogEntry,
+  type PlaceholderKey,
   type Result,
   type Settings,
   type TickReport,
@@ -62,6 +68,8 @@ export interface AdminSnapshot {
   outboxCounts: Record<OutboxStatus, number>;
   nextCode: string;
   warnings: string[];
+  /** What each email placeholder becomes, per language, with sample details (the guide on /admin). */
+  placeholderExamples: Record<Lang, Record<PlaceholderKey, string>>;
 }
 
 const DAY = 86_400_000;
@@ -124,7 +132,8 @@ export class StoreCore {
       ids: { uuid: () => crypto.randomUUID() },
       siteUrl: cfg.siteUrl,
     };
-    if (cfg.localTools && !this.repo.getMeta('seeded') && !this.repo.listChildren().length) this.loadTestData();
+    // A new store starts empty, also on this computer: organizers add children by hand.
+    // Local testing can load made-up children with the "Add test children" button.
   }
 
   /** Real time, plus the simulated offset when local tools are on. */
@@ -142,6 +151,16 @@ export class StoreCore {
     const have = new Set(this.repo.listChildren().map((c) => c.code));
     for (const child of data.children) if (!have.has(child.code)) this.repo.insertChild(child);
     this.repo.setMeta('seeded', new Date(this.realNow()).toISOString());
+  }
+
+  /**
+   * Local testing only: deletes every child, offer, setting, message and log line, as on a new store.
+   * The CSRF key stays, so the open admin page keeps working.
+   */
+  deleteAllLocalData(): void {
+    if (!this.cfg.localTools) throw new Error('only for local testing');
+    this.outbox.clear();
+    this.repo.clearAll(['csrfKey']);
   }
 
   /** One public API operation (the same ones the signed RPC offers). */
@@ -259,27 +278,47 @@ export class StoreCore {
       outboxCounts: this.outbox.counts(),
       nextCode: nextChildCode(children, settings.childCodePrefix),
       warnings: this.configWarnings(),
+      placeholderExamples: this.placeholderExamples(settings),
     };
   }
 
-  /** The email as a donor would get it, with sample details. */
-  emailPreview(kind: string, lang: string): string | null {
-    if (!(EMAIL_KINDS as readonly string[]).includes(kind) || !isLang(lang)) return null;
-    const s = this.repo.getSettings();
+  /** Sample details for previews and the placeholder guide: the first child, a sample donor, the current Settings. */
+  private sampleEmailData(s: Settings, kind: string, lang: Lang, opts: { handoffMode?: HandoffMode; donorName?: string } = {}): EmailData {
     const child = this.repo.listChildren()[0];
     const sample = {
       childCode: child?.code ?? `${s.childCodePrefix}-001`,
       status: kind === 'reserved' ? 'reserved' : 'confirmed',
-      handoffMode: s.handoffModes[0] ?? 'pickup',
-      donorName: lang === 'en' ? 'Ivan Petrov (sample)' : 'Иван Петров (пример)',
+      handoffMode: opts.handoffMode ?? s.handoffModes[0] ?? 'pickup',
+      donorName: opts.donorName ?? (lang === 'en' ? 'Ivan Petrov (sample)' : 'Иван Петров (пример)'),
       lang,
       statusToken: 'preview',
       confirmToken: 'preview',
       expiresAt: new Date(this.now() + s.confirmWindowHours * 3_600_000).toISOString(),
       trackingNumber: '1234567890',
     } as unknown as Claim;
-    const data = buildEmailData(this.cfg.siteUrl, sample, child, s);
-    return renderEmail(kind as EmailKind, lang, data, s.emailTexts[emailTextKey(kind, lang)]).html;
+    return buildEmailData(this.cfg.siteUrl, sample, child, s);
+  }
+
+  /** The email as a donor would get it, with sample details. */
+  emailPreview(kind: string, lang: string): string | null {
+    if (!(EMAIL_KINDS as readonly string[]).includes(kind) || !isLang(lang)) return null;
+    const s = this.repo.getSettings();
+    return renderEmail(kind as EmailKind, lang, this.sampleEmailData(s, kind, lang), s.emailTexts[emailTextKey(kind, lang)]).html;
+  }
+
+  /** What each placeholder becomes in each language. {handoff} shows the sentence for every handoff mode in use. */
+  placeholderExamples(s: Settings = this.repo.getSettings()): Record<Lang, Record<PlaceholderKey, string>> {
+    const out = {} as Record<Lang, Record<PlaceholderKey, string>>;
+    for (const lang of LANGS) {
+      const donorName = lang === 'en' ? 'Ivan Petrov' : 'Иван Петров';
+      const values = emailPlaceholderValues(lang, this.sampleEmailData(s, 'confirmed', lang, { donorName }));
+      const modes: HandoffMode[] = s.handoffModes.length ? s.handoffModes : ['pickup'];
+      values.handoff = modes
+        .map((handoffMode) => `${handoffMode}: ${emailPlaceholderValues(lang, this.sampleEmailData(s, 'confirmed', lang, { handoffMode })).handoff}`)
+        .join('\n');
+      out[lang] = values;
+    }
+    return out;
   }
 
   /** A kept message (local testing only). */

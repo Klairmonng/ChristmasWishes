@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { EMAIL_PLACEHOLDER_GUIDE } from '@cw/core';
 import { applyAdminAction } from '../src/admin/actions';
 import { claimsCsv } from '../src/admin/csv';
+import { renderAdminPage } from '../src/admin/page';
 import { redactContacts } from '../src/store/core';
 import type { OutboxRow } from '../src/store/outbox';
 import { newCore, offerPayload } from './store-helpers';
@@ -104,14 +106,17 @@ describe('admin actions', () => {
     expect(snap.audit[0]!.detail).toContain('org@example.org');
   });
 
-  it('ignores the test clock and test data outside local testing', () => {
+  it('ignores the test tools outside local testing', () => {
     const { core } = newCore();
-    const before = core.repo.listChildren().length;
+    core.call('createClaim', offerPayload(core));
+    const before = JSON.stringify([core.repo.listChildren(), core.repo.listClaims(), core.outbox.recent(100)]);
     applyAdminAction(core, '/admin/clock', new URLSearchParams({ add: '72' }), 'org@example.org');
     applyAdminAction(core, '/admin/test-data', new URLSearchParams(), 'org@example.org');
+    applyAdminAction(core, '/admin/delete-all', new URLSearchParams({ confirm: 'on' }), 'org@example.org');
     expect(core.clockOffsetMs()).toBe(0);
     expect(core.repo.getMeta('clockOffsetMs')).toBeUndefined();
-    expect(core.repo.listChildren().length).toBe(before);
+    expect(JSON.stringify([core.repo.listChildren(), core.repo.listClaims(), core.outbox.recent(100)])).toBe(before);
+    expect(() => core.deleteAllLocalData()).toThrow();
   });
 
   it('cuts very long values', () => {
@@ -145,6 +150,60 @@ describe('CSV export', () => {
     if (claim.confirmToken) expect(csv).not.toContain(claim.confirmToken);
     expect(snap.audit[0]).toMatchObject({ event: 'data_exported' });
     expect(snap.audit[0]!.detail).toContain('claims.csv (org@example.org)');
+  });
+});
+
+describe('local testing data', () => {
+  it('a new store starts without children, also on this computer', async () => {
+    const { core } = newCore({ localTools: true }, {}, { seed: false });
+    expect(core.repo.listChildren()).toEqual([]);
+    const html = renderAdminPage(await core.snapshot('local'));
+    expect(html).toContain('No children yet.');
+    expect(html).toContain('Add test children');
+  });
+
+  it('"Delete all data on this computer" empties the store, only when ticked', async () => {
+    const { core } = newCore({ localTools: true });
+    core.repo.updateSettings({ organizerName: 'Test organizers' });
+    core.call('createClaim', offerPayload(core));
+    const token = await core.csrfToken('local');
+
+    applyAdminAction(core, '/admin/delete-all', new URLSearchParams(), 'local');
+    expect(core.repo.listChildren().length).toBeGreaterThan(0);
+
+    applyAdminAction(core, '/admin/delete-all', new URLSearchParams({ confirm: 'on' }), 'local');
+    expect(core.repo.listChildren()).toEqual([]);
+    expect(core.repo.listClaims()).toEqual([]);
+    expect(core.outbox.recent(100)).toEqual([]);
+    expect(core.repo.listLog()).toEqual([]);
+    expect(core.repo.getSettings().organizerName).toBe('');
+    // The admin page that is still open keeps working.
+    expect(await core.checkCsrf('local', token)).toBe(true);
+  });
+
+  it('shows a Sign out link to organizers signed in with Access, not on this computer', async () => {
+    const { core } = newCore();
+    expect(renderAdminPage(await core.snapshot('org@example.org'))).toContain('href="/cdn-cgi/access/logout"');
+    expect(renderAdminPage(await core.snapshot('local'))).not.toContain('/cdn-cgi/access/logout');
+  });
+});
+
+describe('placeholder guide on /admin', () => {
+  it('shows every placeholder with examples from the current Settings', async () => {
+    const { core } = newCore();
+    core.repo.updateSettings({ handoffModes: ['pickup', 'dropoff'], deadline: '2026-12-15' });
+    const html = renderAdminPage(await core.snapshot('org@example.org'));
+    const guide = html.split('id="placeholders"')[1]!.split('</details>')[0]!;
+    for (const key of Object.keys(EMAIL_PLACEHOLDER_GUIDE)) expect(guide, key).toContain(`<code>{${key}}</code>`);
+
+    const child = core.repo.listChildren()[0]!;
+    expect(guide).toContain(`<td>${child.firstName}</td>`);
+    expect(guide).toContain('15 декември');
+    expect(guide).toContain('15 December');
+    // One sentence per handoff mode that is switched on.
+    expect(guide).toMatch(/pickup: [^<]+<br>dropoff: /);
+    // The worked example is filled in.
+    expect(guide).toContain(`Подаръкът за ${child.firstName} (${child.age} г.) трябва да е готов до 15 декември.`);
   });
 });
 

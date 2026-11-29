@@ -1,10 +1,12 @@
 # Todo
 ## Now
 - Work branch is now `feature-cloudflare-admin` (from `dev`; `feature/...` is impossible because a `feature` branch exists). Old `origin/cloudflare-backend` (955add3) is stale; delete it only if the user agrees. PRs target `dev`. Leave `sheet-job-on-edit` files alone.
-- Demo side by side with the Sheet (8787): `npm run local:cloudflare` on another port (e.g. 8789), 25 seed children, emails captured (EMAIL_PROVIDER=log), bind 127.0.0.1 only, site via `cloudflared tunnel --url http://localhost:8789`; /admin is refused through the tunnel by design (open it on the computer); README demo steps; then tell session local_95f92f94 the command and port.
+- Demo side by side with the Sheet (8787): `npm run local:cloudflare` on another port (e.g. 8789), starts empty ("Add test children" button for the 25 made-up ones), emails captured (EMAIL_PROVIDER=log), bind 127.0.0.1 only, site via `cloudflared tunnel --url http://127.0.0.1:8789`; /admin is refused through the tunnel by design (open it on the computer); README demo steps; then tell session local_95f92f94 the command and port.
+- Maybe: a "Delete child" button on /admin for children without offers (today organizers can only unpublish).
+- Maybe: same placeholder guide on the local-backend admin and in the Sheet's Messages tab notes (apps-script belongs to another session).
 - Tests: DO path in `apps/worker/test/api.test.ts`.
 - README: rest of "Website" (account, Turnstile, Brevo, secrets, deploy). The admin security part is written ("The Cloudflare version: keeping the admin page safe").
-- Before going live: verify on the real account that the Access app covers `/admin` and `/admin/*` (one path or two), and that session revoke works as the README says.
+- Before going live: follow `docs/admin-access.md` on the real account and check that the menu names still match.
 - ADR-004 in `.10x/adrs/` for the Durable Object backend; list what needs the user's Cloudflare account.
 - Ask the user before opening a PR from `cloudflare-backend` into `dev`.
 - PR #2 (google-sheets-backend into dev): handled in another session.

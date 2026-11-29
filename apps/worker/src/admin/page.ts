@@ -4,9 +4,10 @@ import {
   childState,
   defaultEmailText,
   EMAIL_KINDS,
-  EMAIL_PLACEHOLDERS,
+  EMAIL_PLACEHOLDER_GUIDE,
   emailTextKey,
   FIELD_MODES,
+  fillPlaceholders,
   FORM_FIELDS,
   HANDOFF_MODES,
   isWaiting,
@@ -18,6 +19,8 @@ import {
   type EmailKind,
   type FormField,
   type Lang,
+  type PlaceholderInfo,
+  type PlaceholderKey,
   type Settings,
 } from '@cw/core';
 import type { AdminSnapshot } from '../store/core';
@@ -81,10 +84,33 @@ function shownEmailText(s: Settings, kind: EmailKind, lang: Lang) {
   return { saved: !!saved, subject: saved?.subject || builtIn.subject, body: saved?.body || builtIn.body };
 }
 
-function emailTextsSection(s: Settings, csrf: string): string {
-  const placeholders = Object.entries(EMAIL_PLACEHOLDERS)
-    .map(([k, v]) => `<code>{${k}}</code> ${esc(v)}`)
-    .join(' · ');
+/** The guide at the top of "Email texts": how to use placeholders and what each one becomes. */
+function placeholderGuide(examples: AdminSnapshot['placeholderExamples']): string {
+  const example = (lang: Lang, key: PlaceholderKey) => {
+    const value = examples[lang][key];
+    return value ? esc(value).replace(/\n/g, '<br>') : '<span class="muted">(empty)</span>';
+  };
+  const rows = (Object.keys(EMAIL_PLACEHOLDER_GUIDE) as PlaceholderKey[])
+    .map((key) => {
+      const info: PlaceholderInfo = EMAIL_PLACEHOLDER_GUIDE[key];
+      return `<tr><td><code>{${key}}</code></td><td>${esc(info.meaning)}</td><td>${example('bg', key)}</td><td>${example('en', key)}</td><td class="muted">${esc(info.note)}</td></tr>`;
+    })
+    .join('');
+  const sample = 'Подаръкът за {child} ({age} г.) трябва да е готов до {deadline}.';
+  return `<details open id="placeholders" class="guide"><summary><b>Placeholder guide</b> <span class="muted">what {child}, {deadline} and the others become</span></summary>
+<ul>
+<li>Type a placeholder with its curly brackets, exactly as in the table, for example <code>{child}</code>. Capital letters matter and there are no spaces inside: <code>{Child}</code> and <code>{ child }</code> are sent as typed.</li>
+<li>Placeholders work in the subject and in the text, as often as you need.</li>
+<li>When an email is sent, each placeholder becomes the detail of that donor and child, in the email's language. Macedonian and English emails use the Macedonian and English wish, budget hint and drop-off place where you have filled them in, otherwise the Bulgarian ones.</li>
+<li>A placeholder the system doesn't know is sent exactly as typed. A warning appears under the text when that happens.</li>
+<li>To check the result, save the text and press <b>Preview</b>. The preview uses sample details.</li>
+</ul>
+<p>For example, <code>${esc(sample)}</code> becomes: <i>${esc(fillPlaceholders(sample, examples.bg))}</i></p>
+<table><tr><th>Placeholder</th><th>Becomes</th><th>Example (BG)</th><th>Example (EN)</th><th>Good to know</th></tr>${rows}</table>
+<p class="muted">Examples use the first child in the list, a sample donor and your current Settings.</p></details>`;
+}
+
+function emailTextsSection(s: Settings, csrf: string, examples: AdminSnapshot['placeholderExamples']): string {
   const kinds = EMAIL_KINDS.map((kind) => {
     const edited = LANGS.filter((l) => s.emailTexts[emailTextKey(kind, l)]);
     const fields = LANGS.map((lang) => {
@@ -93,7 +119,7 @@ function emailTextsSection(s: Settings, csrf: string): string {
       return `<fieldset><legend>${LANG_NAMES[lang]} <span class="pill ${t.saved ? 'pending' : ''}">${t.saved ? 'edited' : 'built-in'}</span></legend>
 <label>Subject<input type="text" name="subject_${lang}" value="${esc(t.subject)}" maxlength="200"></label>
 <label>Text<textarea name="body_${lang}" rows="9">${esc(t.body)}</textarea></label>
-${unknown.length ? `<p class="warn">Unknown placeholder ${unknown.map((u) => `{${esc(u)}}`).join(', ')}: sent exactly as typed.</p>` : ''}
+${unknown.length ? `<p class="warn">Unknown placeholder ${unknown.map((u) => `{${esc(u)}}`).join(', ')}: sent exactly as typed. See the <a href="#placeholders">placeholder guide</a>.</p>` : ''}
 <div class="row"><a href="/admin/email-preview/${kind}/${lang}" target="_blank" rel="noopener">Preview</a>${t.saved ? `<label><input type="checkbox" name="reset_${lang}"> back to the built-in text</label>` : ''}</div>
 </fieldset>`;
     }).join('');
@@ -102,7 +128,8 @@ ${form(csrf, `/admin/emails/${kind}`, `<div class="grid3">${fields}</div><p><but
   }).join('\n');
   return `<p class="muted">Change what donors read in each email, in each language. A blank line starts a new paragraph.
 The greeting, buttons, links, sign-off and footer are added automatically, so links always work.
-Placeholders are filled in when the email is sent: ${placeholders}</p>${kinds}`;
+Words in curly brackets, such as <code>{child}</code>, are placeholders: they are filled in for each donor when the email is sent.</p>
+${placeholderGuide(examples)}${kinds}`;
 }
 
 function settingsForm(s: Settings, csrf: string): string {
@@ -241,7 +268,8 @@ ${form(csrf, `/admin/claims/${c.id}/decline`, '<button class="secondary">Decline
 ${form(csrf, '/admin/clock', '<input type="hidden" name="add" value="25"><button class="secondary">+25 hours</button>')}
 ${form(csrf, '/admin/clock', '<input type="hidden" name="add" value="72"><button class="secondary">+3 days</button>')}
 ${form(csrf, '/admin/clock', '<input type="hidden" name="reset" value="1"><button class="secondary">Reset clock</button>')}
-${form(csrf, '/admin/test-data', '<button class="secondary">Add test children</button>')}`
+${form(csrf, '/admin/test-data', '<button class="secondary">Add test children</button>')}
+${form(csrf, '/admin/delete-all', '<label><input type="checkbox" name="confirm" required> yes, delete everything</label> <button class="danger">Delete all data on this computer</button>', 'row local-only')}`
     : '';
   const counts = snap.outboxCounts;
   const warnings = snap.warnings.map((w) => `<p class="banner">${esc(w)}</p>`).join('');
@@ -251,13 +279,14 @@ ${form(csrf, '/admin/test-data', '<button class="secondary">Add test children</b
 <header><h1>Christmas Wishes admin</h1>
 <a href="${esc(snap.siteUrl || '/')}" target="_blank" rel="noopener">Open the site</a>
 <a href="/admin/export/children.csv">Children CSV</a> <a href="/admin/export/claims.csv">Claims CSV</a>
-<span>Signed in as <b>${esc(snap.identity)}</b></span>
+<span>Signed in as <b>${esc(snap.identity)}</b>${snap.identity === 'local' ? '' : ' <a href="/cdn-cgi/access/logout">Sign out</a>'}</span>
 <span>Time: <b>${esc(fmt(snap.now))}</b>${offsetH ? ` (+${offsetH} h, simulated)` : ''}</span></header>
 <main>${warnings}
 <section id="tools"><h2>Job</h2><div class="row">
 ${form(csrf, '/admin/tick', '<button>Run job now</button>')}
 ${localTools}
-</div><p class="muted">The job runs every few minutes on its own, and right after every change here. Emails go out right away.</p></section>
+</div><p class="muted">The job runs every few minutes on its own, and right after every change here. Emails go out right away.</p>
+${snap.localTools ? '<p class="muted">Test tools (only on this computer, never on the live site): a simulated clock, made-up test children, and a button that deletes all children, offers, settings and messages stored on this computer.</p>' : ''}</section>
 <section id="queue"><h2>Waiting offers (${claims.filter(isWaiting).length})</h2>
 <p class="muted">Grouped by child, oldest first. Approving one offer declines the others for that child and emails those donors.</p>
 <table><tr><th>Order</th><th>Offered at</th><th>Donor</th><th>Status</th><th>Handoff · notes</th><th></th></tr>${queueRows || '<tr><td colspan="6" class="muted">No offers waiting.</td></tr>'}</table></section>
@@ -267,8 +296,8 @@ ${localTools}
 <section id="log"><h2>Warnings and errors</h2>${snap.log.length ? `<pre>${esc(snap.log.map((e) => `${fmt(e.at)}  ${e.level}  ${e.event}  ${e.claimId ?? ''}  ${e.detail ?? ''}`).join('\n'))}</pre>` : '<p class="muted">None.</p>'}</section>
 <section id="audit"><h2>Recent changes</h2><p class="muted">Changes and CSV downloads on this page, with who made them. If you see one nobody remembers, tell the other organizers.</p>${snap.audit.length ? `<pre>${esc(snap.audit.map((e) => `${fmt(e.at)}  ${e.event}  ${e.claimId ?? ''}  ${e.detail ?? ''}`).join('\n'))}</pre>` : '<p class="muted">None yet.</p>'}</section>
 <section id="settings"><h2>Settings</h2>${settingsForm(s, csrf)}</section>
-<section id="emails"><h2>Email texts</h2>${emailTextsSection(s, csrf)}</section>
-<section id="children"><h2>Children (${children.length})</h2><table>${childRows}</table>
+<section id="emails"><h2>Email texts</h2>${emailTextsSection(s, csrf, snap.placeholderExamples)}</section>
+<section id="children"><h2>Children (${children.length})</h2>${children.length ? `<table>${childRows}</table>` : `<p class="muted">No children yet. Add the first one below.${snap.localTools ? ' To try things out, "Add test children" under Job loads 25 made-up children.' : ''}</p>`}
 ${form(
     csrf,
     '/admin/children',
@@ -320,4 +349,7 @@ details{border-top:1px solid #eee4d4;padding:6px 0}summary{cursor:pointer;paddin
 .warn{color:#a33024;margin:4px 0}code{background:#f3eadb;padding:0 3px;border-radius:3px}
 .banner{background:#fff3b0;border:1px solid #e5cf6a;border-radius:6px;padding:8px 12px;margin:0}
 .w4{width:4em}.spaced{margin-top:14px}
+.guide ul{margin:6px 0 10px;padding-left:20px}.guide li{margin:3px 0}.guide table{margin:8px 0}
+.guide td:first-child{white-space:nowrap}
+button.danger{background:#7a1f16}.local-only{border:1px dashed #c9a9a4;border-radius:6px;padding:2px 8px}
 `;

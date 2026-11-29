@@ -135,6 +135,41 @@ Good to know:
 - The Sheet sends most emails within 5 minutes. To send them right away, use the **Коледни желания** menu,
   **Пусни проверката сега**.
 
+## Email texts and placeholders
+
+You can change what donors read in each email: in the Sheet in the **Messages** tab, and in the Cloudflare
+version on the admin page under **Email texts**. The greeting with the donor's name, the buttons, the links,
+the sign-off and the footer are added to every email automatically, so the links always work.
+
+Words in curly brackets, such as `{child}`, are placeholders. When an email is sent, each placeholder is
+replaced with the details of that donor and child, in the email's language.
+
+- Type the placeholder with its curly brackets, exactly as in the table, for example `{child}`. Capital letters
+  matter, and there are no spaces inside: `{Child}` and `{ child }` are sent as typed.
+- Placeholders work in the subject and in the text, as often as you need.
+- A placeholder the system does not know is sent exactly as typed. The admin page warns you about it.
+- A blank line starts a new paragraph.
+
+For example, `Подаръкът за {child} ({age} г.) трябва да е готов до {deadline}.` is sent as
+"Подаръкът за Мария (7 г.) трябва да е готов до 15 декември."
+
+| Placeholder | Becomes | Example | Good to know |
+|---|---|---|---|
+| `{name}` | The donor's name, as they typed it | Иван Петров | The greeting at the top already has it. |
+| `{child}` | The child's first name | Мария | English emails use the Latin spelling: Mariya. |
+| `{age}` | The child's age, as a number | 7 | Add the word yourself: `на {age} години`. |
+| `{wish}` | The child's wish, in the email's language | LEGO комплект | Without a Macedonian or English wish, the Bulgarian one is used. |
+| `{code}` | The child's code, which donors write on the package | CW-001 | The built-in texts show it only once the gift is confirmed. |
+| `{deadline}` | The gift deadline from Settings | 15 декември | `{handoff}` already contains it. |
+| `{confirmBy}` | Until when the donor must press the link in the email | 2 декември, 10:00 | Use it only in the email that asks to confirm the email address (`reserved`). |
+| `{handoff}` | One sentence on what the donor does next: pickup, drop-off or courier | Наш доброволец ще ви се обади, за да уговорите кога да вземе подаръка. Моля, подгответе го до 15 декември. | Changes with the way the donor gives the gift. |
+| `{budget}` | Your budget hint, then "new toys and items only" | Ориентировъчна стойност на подаръка: €20–30. Моля, само нови играчки и вещи. | With the budget hint switched off, only the second sentence. |
+| `{dropoff}` | The drop-off place from Settings | Благоевград, пл. „Македония“ 1 | Empty when no drop-off place is set. |
+| `{tracking}` | The courier tracking number the donor entered | 1234567890 | Use it only in the email about the tracking number (`shipped`). |
+| `{organizerEmail}` | The public contact email from Settings | contact@example.org | The footer already shows it. |
+
+The admin page in the Cloudflare version shows the same table, with examples taken from your own Settings.
+
 ## Website
 
 Setting up the website (Cloudflare) will be added here.
@@ -151,49 +186,58 @@ shows donor names, phone numbers, emails and children's addresses, so only organ
    npm run local:cf
    ```
 2. Open http://localhost:8787 for the site and http://localhost:8787/admin for the admin page. On your own
-   computer the admin page opens without a login. The site starts with made-up test children.
+   computer the admin page opens without a login.
+3. The site starts empty, like the live site: add children on the admin page under **Children**.
+
+On your own computer the admin page has two extra buttons under **Job**. They never appear on the live site.
+
+- **Add test children** adds 25 made-up children, to try things out.
+- **Delete all data on this computer** deletes all children, offers, settings and emails stored on this
+  computer. Tick "yes, delete everything" first.
 
 Good to know:
 
 - Use only test data on your computer.
 - The site only answers on this computer. Do not change it to answer on your network (`--ip 0.0.0.0`): a
   Cloudflare test tool on the same address can read and change all data without a login.
-- To try the site on a phone, run `cloudflared tunnel --url http://localhost:8787` and open the address it
-  prints. The admin page is refused through that address; open it on the computer. Do not add
-  `--http-host-header` to that command.
 
-### Before the site goes online
+### Try it on a phone
 
-The website checks the organizer's login on every visit to `/admin`. If something below is missing or wrong,
-`/admin` shows "Forbidden" and stays closed.
+A free Cloudflare "quick tunnel" gives the site on your computer a temporary internet address. It needs no
+Cloudflare account.
 
-1. In the Cloudflare dashboard, open **Zero Trust**, then **Access**, **Applications**, and add a
-   **Self-hosted** application for your website address with the path `admin`. It must cover `/admin` and
-   everything under it.
-2. Add one policy: **Allow**, and under **Include** choose **Emails** and type each organizer's email address.
-   Do not use **Everyone**, and do not allow a whole email provider such as gmail.com or abv.bg.
-3. Set the **session duration** to 24 hours or less.
-4. Copy the application's **Application Audience (AUD) tag** and your team domain
-   (`yourteam.cloudflareaccess.com`).
-5. In `apps\worker\wrangler.jsonc`, under `production`, fill in:
-   - `ACCESS_AUD`: the AUD tag
-   - `ACCESS_TEAM_DOMAIN`: the team domain
-   - `ADMIN_EMAILS`: the same organizer email addresses, separated by commas. This is required: the admin
-     page refuses everyone while it is empty. `@yourdomain.org` lets in everyone with an address at your own
-     domain. Entries for free providers such as `@gmail.com` are ignored.
-6. Leave `workers_dev` and `preview_urls` set to `false`, so the site has no second address without the login.
-7. In the Cloudflare dashboard, for your domain, turn on **Always Use HTTPS**.
-8. Check it: open `/admin` in a private browser window. It must ask you to log in. Then try an email address
-   that is not on the list: it must be refused.
+1. Install the tunnel program once:
+   ```powershell
+   winget install Cloudflare.cloudflared
+   ```
+   Then close PowerShell and open a new window, so it finds the program.
+2. Start the site in one PowerShell window and leave it running:
+   ```powershell
+   cd C:\Misc\Projects\ChristmasWishes
+   npm run local:cf
+   ```
+3. In a second PowerShell window, start the tunnel:
+   ```powershell
+   cloudflared tunnel --url http://127.0.0.1:8787
+   ```
+   Write `127.0.0.1`, not `localhost`: the site only listens on 127.0.0.1. Do not add `--http-host-header`.
+4. Open the `https://….trycloudflare.com` address it prints on your phone. The site works there; the admin page
+   says "Forbidden". Open the admin page on the computer.
+5. When you are done, press Ctrl+C in both windows. While the tunnel runs, anyone with the address can open the
+   site.
 
-While the campaign runs:
+If the tunnel shows "Unable to reach the origin service", the site in step 2 is not running.
 
-- The admin page has a **Recent changes** list with every change and CSV download, and who made it. Look at
-  it from time to time.
-- When an organizer stops helping, remove their address from the Access policy and from `ADMIN_EMAILS`,
-  deploy again, and in Zero Trust end their session (**Users**, choose the person, **Revoke session**).
-- CSV files contain donor data. Delete them when you no longer need them, and at the latest on the data
-  deletion date.
+### Before the site goes online: only organizers on the admin page
+
+Follow the step-by-step guide [docs/admin-access.md](docs/admin-access.md). In short:
+
+- Organizers log in to `/admin` with their email address and a code that Cloudflare emails to them (Cloudflare
+  Access, free). No passwords.
+- Only the addresses on your list get in: once in Cloudflare Access, and once more in `ADMIN_EMAILS`.
+- Donors never log in. The rest of the website stays open to everyone.
+
+Until it is set up, the live admin page shows "Forbidden" to everyone, including you.
 
 ## Updating the script later
 

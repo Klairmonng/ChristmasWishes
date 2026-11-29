@@ -74,7 +74,12 @@ describe('local testing without a login', () => {
       new Request('http://localhost:8787/admin', { headers: { 'Cdn-Loop': 'cloudflare' } }),
       new Request('http://localhost:8787/admin', { headers: { Forwarded: 'for=203.0.113.9' } }),
     ];
-    for (const req of refused) expect((await run(req, localEnv)).status, req.url).toBe(403);
+    for (const req of refused) {
+      const res = await run(req, localEnv);
+      expect(res.status, req.url).toBe(403);
+      // Visitors through a tunnel see the live site's message, not how the test setup is configured.
+      expect(await res.text(), req.url).not.toMatch(/ACCESS_|AUD|not configured/);
+    }
     expect(isLocalRequest(new Request('http://localhost:8787/admin', { headers: { 'CF-Connecting-IP': '127.0.0.1' } }))).toBe(true);
   });
 
@@ -100,6 +105,8 @@ describe('live site: Cloudflare Access', () => {
     expect(res.headers.get('X-Frame-Options')).toBe('DENY');
     expect(res.headers.get('Strict-Transport-Security')).toContain('max-age=');
     expect(res.headers.get('Cross-Origin-Opener-Policy')).toBe('same-origin');
+    // `no-referrer` would make strict browsers send `Origin: null` on the page's own forms.
+    expect(res.headers.get('Referrer-Policy')).toBe('same-origin');
   });
 
   it('refuses without a token, without ADMIN_EMAILS, and for people not listed', async () => {
@@ -170,10 +177,18 @@ describe('form posts', () => {
     expect(status()).toBe('confirmed');
   });
 
+  it('accepts Origin: null when the browser says the form is from this site (Firefox with a strict referrer policy)', async () => {
+    const { post, csrf, status } = await ready();
+    expect((await post(`csrf=${csrf}`, { Origin: 'null', 'Sec-Fetch-Site': 'same-origin' })).status).toBe(303);
+    expect(status()).toBe('confirmed');
+  });
+
   it('refuses forms from other sites, other formats, huge bodies and bad tokens', async () => {
     const { post, csrf, status, changes, core } = await ready();
     expect((await post(`csrf=${csrf}`, { Origin: 'https://evil.example' })).status).toBe(403);
     expect((await post(`csrf=${csrf}`, { Origin: 'null' })).status).toBe(403);
+    expect((await post(`csrf=${csrf}`, { Origin: 'null', 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403);
+    expect((await post(`csrf=${csrf}`, { Origin: 'null', 'Sec-Fetch-Site': 'same-site' })).status).toBe(403);
     expect((await post(`csrf=${csrf}`, { Origin: 'http://wishes.example.org' })).status).toBe(403);
     expect((await post(`csrf=${csrf}`, { 'Content-Type': 'text/plain' })).status).toBe(415);
     expect((await post(`csrf=${csrf}`, { 'Content-Type': 'multipart/form-data; boundary=x' })).status).toBe(415);

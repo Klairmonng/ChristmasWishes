@@ -30,6 +30,8 @@ and give the gift; organizers collect and deliver. BG (default), MK, EN. GDPR ap
 - Email texts editable per kind+lang (`settings.emailTexts`); greeting/buttons/footer fixed so links can't break.
 - Local admin is only a test stand-in; in production the Google Sheet is the admin panel.
 - Cloudflare /admin: Access JWT checked in the Worker; outside local `ADMIN_EMAILS` is required (free-mail `@domains` ignored). Local bypass only for loopback requests without proxy headers, and `local:cf` binds 127.0.0.1 because wrangler's Explorer API on the same port reads and writes DO storage. Never bind it to 0.0.0.0.
+- Cloudflare store starts empty, also locally (organizers add children by hand). Local-only admin buttons: "Add test children" and "Delete all data on this computer" (needs the tick box). Organizer login setup: `docs/admin-access.md`.
+- Email placeholders: `EMAIL_PLACEHOLDER_GUIDE` in `packages/core/src/render.ts` is the one source (admin guide table; README table mirrors it).
 
 ## How we work
 - Run /record at the end of each train of thought. Start new windows with /handoff.

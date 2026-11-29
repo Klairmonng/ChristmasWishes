@@ -15,8 +15,11 @@ export const SEND: SendConfig = {
   smsSender: '',
 };
 
-/** A store with the local test children, on an in-memory SQLite database and a clock the test controls. */
-export function newCore(over: Partial<StoreConfig> = {}, send: Partial<SendConfig> = {}) {
+/**
+ * A store on an in-memory SQLite database and a clock the test controls, with the local test children
+ * unless `seed` is false.
+ */
+export function newCore(over: Partial<StoreConfig> = {}, send: Partial<SendConfig> = {}, { seed = true } = {}) {
   const clock = { now: Date.UTC(2026, 11, 1, 9, 0, 0) };
   const sql = nodeSql();
   const core = new StoreCore(
@@ -24,7 +27,7 @@ export function newCore(over: Partial<StoreConfig> = {}, send: Partial<SendConfi
     { environment: 'production', siteUrl: 'https://wishes.example.org', localTools: false, ...over, send: { ...SEND, ...send } },
     () => clock.now,
   );
-  if (!core.repo.listChildren().length) core.loadTestData();
+  if (seed) core.loadTestData();
   return { core, sql, clock };
 }
 

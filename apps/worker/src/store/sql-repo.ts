@@ -191,6 +191,16 @@ export class SqlRepo implements Repo {
       .map(toLogEntry);
   }
 
+  /** Deletes all children, claims, settings and log lines, and every meta key except `keepMeta`. */
+  clearAll(keepMeta: string[] = []): void {
+    this.write(() => {
+      for (const table of ['children', 'claims', 'settings', 'log'] as const) this.sql.exec(`DELETE FROM ${table}`);
+      if (keepMeta.length) this.sql.exec(`DELETE FROM meta WHERE key NOT IN (${keepMeta.map(() => '?').join(', ')})`, ...keepMeta);
+      else this.sql.exec('DELETE FROM meta');
+    });
+    this.reload();
+  }
+
   /** Newest first, only these events. */
   recentEvents(events: readonly string[], limit: number): LogEntry[] {
     if (!events.length) return [];

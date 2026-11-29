@@ -213,6 +213,10 @@ export function applyAdminAction(core: StoreCore, path: string, form: URLSearchP
     core.loadTestData();
     return 'children';
   }
+  if (core.cfg.localTools && path === '/admin/delete-all') {
+    if (bool('confirm')) core.deleteAllLocalData();
+    return 'tools';
+  }
 
   void deps;
   return 'tools';
