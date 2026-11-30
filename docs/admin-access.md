@@ -112,6 +112,13 @@ Do not use any of these as the Include rule. Each of them lets strangers in:
    **Path** box.
    You need both: `admin/*` does not cover the page `/admin` itself, and `admin` alone may not cover the pages
    under it, such as the CSV downloads.
+
+   Add only these two. Do not add the domain without a path: then the login would be in front of the whole
+   website, and donors could not open it.
+
+   "Public hostname" is right, even though the admin page is not public. It means the page has an address on
+   the internet, and Access puts the login in front of it. "Private hostname" is for computers inside an
+   office network and would need an extra program on every organizer's computer.
 5. Under **Access policies**, add the `Organizers` policy from Part 3.
 6. Under identity providers, choose **One-time PIN**.
 7. Set **Session Duration** to `24 hours` or less.

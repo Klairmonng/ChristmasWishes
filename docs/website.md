@@ -1,0 +1,207 @@
+# Put the website online on Cloudflare
+
+This guide puts the Cloudflare version of the website online: the public site for donors, the admin page for
+organizers, and the emails. Follow the parts in order. It takes about 2 hours, most of it waiting for
+Cloudflare and Brevo.
+
+Everything on Cloudflare is free for a campaign of this size. You pay only for the domain, and for Brevo if
+you send more emails than its free plan allows.
+
+## What you need
+
+- The project files and tools on your computer: [Get the files and the tools](install.md).
+- A Cloudflare account (https://dash.cloudflare.com). Turn on two-step login for it (**My Profile**,
+  **Authentication**).
+- A Brevo account for sending emails (https://www.brevo.com). Turn on two-step login for it too.
+- The email addresses of the organizers.
+
+Write down the values you collect on the way in a safe place. Part 6 needs them all.
+
+## Part 1: Get a domain
+
+Follow Part 0 of [Admin page: only for the organizers](admin-access.md#part-0-get-a-domain-in-cloudflare-once).
+The simplest way is to buy a new domain, for example `misiadobro.com`, in Cloudflare.
+
+At the end you know the website's address, for example `misiadobro.com`. This guide calls it `YOUR-DOMAIN`.
+
+## Part 2: Spam protection on the offer form (Turnstile)
+
+Turnstile checks that a person, not a program, sends an offer. Donors usually see nothing, or one tick box.
+
+1. In the Cloudflare dashboard, choose **Turnstile**, then **Add widget**.
+2. Fill in:
+   - **Widget name**: `Christmas Wishes`
+   - **Hostname**: `YOUR-DOMAIN`, for example `misiadobro.com`
+   - **Widget mode**: **Managed**
+3. Choose **Create**.
+4. Copy the **Site key** and the **Secret key**. The secret key is a password: do not send it by email or chat.
+
+## Part 3: Login for the organizers (Cloudflare Access)
+
+Follow Parts 1 to 4 of [Admin page: only for the organizers](admin-access.md). Skip its Part 5: Part 6 below
+does the same. At the end you have:
+
+- the team domain, for example `koledni-zhelania.cloudflareaccess.com`
+- the AUD tag of the application
+
+## Part 4: Emails (Brevo)
+
+Brevo sends the emails to donors and organizers. Emails come from an address at your own domain, for example
+`koleda@misiadobro.com`. For that, Brevo must know that the domain is yours.
+
+1. In Brevo, open **Senders, Domains & Dedicated IPs** (in the menu under your name), then **Domains**, and
+   choose **Add a domain**. Type `YOUR-DOMAIN`.
+2. Brevo shows a few DNS records (usually a Brevo code, DKIM and DMARC). If Brevo offers to set them up in
+   Cloudflare for you, accept. If not, add each one in Cloudflare: open your domain, **DNS**, **Records**,
+   **Add record**, and copy the type, name and value exactly. For records of type **CNAME**, set
+   **Proxy status** to **DNS only**.
+3. Back in Brevo, choose **Verify** (or **Authenticate**). It can take up to an hour before Brevo sees the records.
+4. Open **SMTP & API**, then **API Keys**, and choose **Generate a new API key**. Name it `Christmas Wishes` and
+   copy it. It is a password: do not send it by email or chat.
+
+Brevo's free plan has a daily limit on emails. Check it in Brevo under **Plans**. It is enough for about 25
+children.
+
+### Optional: receive replies at your domain
+
+`koleda@misiadobro.com` can only send so far. To receive replies there too, use Cloudflare Email Routing, which
+forwards them to an organizer's own inbox:
+
+1. In Cloudflare, open your domain, then **Email**, **Email Routing**, and choose **Get started**.
+2. Create the address, for example `koleda`, and as destination type the organizer's own email address.
+   Cloudflare sends that address an email with a link to confirm it.
+3. Let Cloudflare add the DNS records it asks for.
+
+Only one DNS record of type **TXT** may start with `v=spf1`. If Brevo also asked for one, combine them into one
+record, for example `v=spf1 include:_spf.mx.cloudflare.net include:spf.brevo.com ~all`.
+
+Without Email Routing, use an organizer's own address for replies in Part 6.
+
+## Part 5: SMS (optional)
+
+The website can send short SMS reminders through Brevo. SMS cost money in Brevo, so they are off unless you set
+them up. If you do not use SMS, untick **SMS enabled** in the admin page Settings in Part 8.
+
+To use them: buy SMS credits in Brevo, and in Part 6 set `"SMS_PROVIDER"` to `"brevo"` and `"SMS_SENDER"` to a
+sender name of up to 11 letters, for example `"Koleda"`.
+
+## Part 6: Fill in the settings file
+
+Open `apps\worker\wrangler.jsonc` in Notepad (right-click, **Open with**, **Notepad**). Find the part that
+starts with `"production"`. Replace each `PASTE-...` and fill in the empty values:
+
+| Name | What to write |
+|---|---|
+| `"pattern"` (under `"routes"`) | `YOUR-DOMAIN`, without `https://`, for example `misiadobro.com` |
+| `"SITE_URL"` | `https://` and `YOUR-DOMAIN`, for example `https://misiadobro.com` |
+| `"TURNSTILE_SITEKEY"` | The site key from Part 2. Not the secret key. |
+| `"ACCESS_TEAM_DOMAIN"` | The team domain from Part 3 |
+| `"ACCESS_AUD"` | The AUD tag from Part 3 |
+| `"ADMIN_EMAILS"` | The organizers' addresses, separated by commas. The same as in the Access policy. |
+| `"EMAIL_FROM"` | The sender address at your domain, for example `koleda@misiadobro.com` |
+| `"EMAIL_FROM_NAME"` | The name donors see as the sender. It is already filled in. |
+| `"EMAIL_REPLY_TO"` | Where donors' replies go: the Email Routing address from Part 4, or an organizer's address |
+| `"EMAIL_ALLOWLIST"` | For now, your own email address. Then emails go only to you while you test. |
+
+Keep the quotes around each value. Leave everything else as it is, especially `"workers_dev": false` and
+`"preview_urls": false`: then the website has no second address without the login. Save the file.
+
+The two secret keys (Turnstile and Brevo) do not go in this file. Part 7 stores them in Cloudflare.
+
+## Part 7: Put the website online
+
+In PowerShell, go to the project folder and run these commands one at a time.
+
+1. Build the website:
+   ```powershell
+   npm run build
+   ```
+2. Go to the Worker's folder:
+   ```powershell
+   cd apps\worker
+   ```
+3. Connect to your Cloudflare account. A browser window opens: log in and choose **Allow**.
+   ```powershell
+   npx wrangler login
+   ```
+4. Put the website online:
+   ```powershell
+   npx wrangler deploy --env production
+   ```
+   At the end it lists `YOUR-DOMAIN`. Cloudflare makes the DNS record for it by itself.
+5. Store the Turnstile secret key. Paste it when asked and press Enter:
+   ```powershell
+   npx wrangler secret put TURNSTILE_SECRET --env production
+   ```
+6. Store the Brevo API key the same way:
+   ```powershell
+   npx wrangler secret put BREVO_API_KEY --env production
+   ```
+7. In Cloudflare, open your domain, then **SSL/TLS**, **Edge Certificates**, and turn on
+   **Always Use HTTPS**.
+
+## Part 8: Set up the campaign on the admin page
+
+1. Open `https://YOUR-DOMAIN/admin` and log in with your email and the code Cloudflare sends you.
+2. At the top, check the yellow notes. While you test, one says that emails go only to you. Any other note
+   says what is missing.
+3. Under **Settings**, untick **Campaign open** until everything is ready. Then fill in at least:
+   - **Deadline** and **Data deletion date**
+   - **Organizer name (privacy notice)**, **Public contact email** and **Alert email**
+   - **Drop-off location** and **Budget hint**, if you use them
+   - **Children's addresses**, one per line
+   - **SMS enabled**: untick it if you skipped Part 5
+
+   Choose **Save settings**.
+4. Under **Children**, add the children.
+5. Under **Email texts**, check the texts. See [Email texts and placeholders](email-texts.md).
+
+## Part 9: Test it
+
+1. Follow Part 6 of [Admin page: only for the organizers](admin-access.md#part-6-check-it): the site opens for
+   everyone, the admin page only after the login.
+2. Tick **Campaign open** and save. Open `https://YOUR-DOMAIN` on your phone and make an offer for a child with
+   your own email address.
+3. Within a few minutes you get an email that asks you to confirm your email address. Check that it is not in
+   spam, and press the link in it.
+4. On the admin page, the offer is now under **Waiting offers**. Choose **Approve** and check that the next
+   email arrives.
+5. End the test: under **Claims**, set the test offer's status to `cancelled` and save.
+
+## Part 10: Start the campaign
+
+1. In `apps\worker\wrangler.jsonc`, empty `"EMAIL_ALLOWLIST"` again: `"EMAIL_ALLOWLIST": ""`. Save.
+2. In PowerShell, in the folder `apps\worker`, run:
+   ```powershell
+   npx wrangler deploy --env production
+   ```
+3. On the admin page, check that the note about emails going only to you is gone, and that **Campaign open**
+   is ticked.
+
+The website is now live. Send the organizers the text in
+[What to tell the organizers](admin-access.md#what-to-tell-the-organizers).
+
+## Updating the website later
+
+The data (children, offers, settings) stays in Cloudflare when you put a new version online.
+
+1. Download the new files ([Get the files and the tools](install.md), steps 1 and 3) and run `npm install`
+   again.
+2. Open the old and the new `apps\worker\wrangler.jsonc` side by side. Copy your values from Part 6 from the
+   old file into the new one. Do not copy the whole file: the new one may have changes the website needs.
+3. Run Part 7, steps 1, 2 and 4. The secret keys stay stored; you do not need to enter them again.
+
+## Problems
+
+- **Part 7, step 4 fails because a DNS record already exists:** in Cloudflare, open your domain, **DNS**,
+  **Records**, delete the record named like `YOUR-DOMAIN`, and run step 4 again.
+- **Offers fail with "The security check failed":** the Turnstile secret key is missing (Part 7, step 5), or the
+  widget's hostname in Part 2 is not exactly `YOUR-DOMAIN`.
+- **No emails arrive:** read the notes at the top of the admin page and the **Emails and SMS** section. If it
+  says the Brevo key is missing, run Part 7, step 6 again. If emails show as failed, check in Brevo that the
+  domain is verified (Part 4).
+- **Emails land in spam:** Brevo has not verified the domain yet, or a DNS record from Part 4 is missing.
+- **The admin page says "Forbidden":** see "Problems" in
+  [Admin page: only for the organizers](admin-access.md#problems).
+- **To see what the website does right now:** in PowerShell, in the folder `apps\worker`, run
+  `npx wrangler tail --env production` and use the site. Press Ctrl+C to stop.

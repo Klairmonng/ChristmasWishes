@@ -55,7 +55,8 @@ If the tunnel shows "Unable to reach the origin service", the site in step 2 is 
 
 ## Before the site goes online: only organizers on the admin page
 
-Follow the step-by-step guide [Admin page: only for the organizers](admin-access.md). In short:
+The whole setup, step by step: [Put the website online on Cloudflare](website.md). For the admin login it
+uses [Admin page: only for the organizers](admin-access.md). In short:
 
 - Organizers log in to `/admin` with their email address and a code that Cloudflare emails to them (Cloudflare
   Access, free). No passwords.

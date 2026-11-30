@@ -27,6 +27,9 @@ For both versions:
 
 - [Email texts and placeholders](docs/email-texts.md): change what donors read in each email.
 
-Not written yet: putting the website online on Cloudflare.
+Putting the Cloudflare version online:
+
+- [Put the website online on Cloudflare](docs/website.md): domain, spam protection, organizer login, emails,
+  and the first test.
 
 More technical detail: [apps/apps-script/README.md](apps/apps-script/README.md).

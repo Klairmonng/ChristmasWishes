@@ -5,7 +5,7 @@
 - Maybe: a "Delete child" button on /admin for children without offers (today organizers can only unpublish).
 - Maybe: same placeholder guide on the local-backend admin and in the Sheet's Messages tab notes (apps-script belongs to another session).
 - Tests: DO path in `apps/worker/test/api.test.ts`.
-- Docs: "Website on Cloudflare" guide in `docs/` (account, Turnstile, Brevo, secrets, deploy), linked from README (marked "Not written yet"). Admin security is in `docs/cloudflare.md` and `docs/admin-access.md`.
+- Docs: `docs/website.md` (go-live guide) is written but untested on a real account: check Brevo and Turnstile menu names, the SPF merge, and the deploy output the first time it is followed. Domain: buy misiadobro.com in Cloudflare (`.bg` is not sold there).
 - Before going live: follow `docs/admin-access.md` on the real account and check that the menu names still match.
 - ADR-004 in `.10x/adrs/` for the Durable Object backend; list what needs the user's Cloudflare account.
 - Ask the user before opening a PR from `cloudflare-backend` into `dev`.

@@ -48,7 +48,7 @@
       "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "WishesStore" }] },
       "triggers": { "crons": ["*/2 * * * *"] }
     },
-    // The live site on Cloudflare: `npx wrangler deploy --env production` (domain and routes: docs/admin-access.md, Part 0 and Part 5).
+    // The live site on Cloudflare: `npx wrangler deploy --env production` (step by step: docs/website.md).
     // Secrets (not here): BREVO_API_KEY, TURNSTILE_SECRET via `npx wrangler secret put NAME --env production`.
     "production": {
       "name": "christmas-wishes",
