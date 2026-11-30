@@ -80,7 +80,9 @@ Without Email Routing, use an organizer's own address for replies in Part 6.
 ## Part 5: SMS (optional)
 
 The website can send short SMS reminders through Brevo. SMS cost money in Brevo, so they are off unless you set
-them up. If you do not use SMS, untick **SMS enabled** in the admin page Settings in Part 8.
+them up. If you do not use SMS, untick **SMS enabled** in the admin page Settings in Part 8. Donors then do
+not see the SMS tick box. To text a donor by hand, find the phone number on the admin page under **Claims**,
+or in the CSV download.
 
 To use them: buy SMS credits in Brevo, and in Part 6 set `"SMS_PROVIDER"` to `"brevo"` and `"SMS_SENDER"` to a
 sender name of up to 11 letters, for example `"Koleda"`.
