@@ -23,33 +23,47 @@ There are two locks, and both must say yes:
 ## What you need
 
 - A Cloudflare account. Turn on two-step login for it (**My Profile**, **Authentication**).
-- A registered domain for the website, for example `misiadobro.bg`. Part 0 adds it to Cloudflare.
+- A domain for the website, for example `misiadobro.com`. Part 0 shows how to buy one in Cloudflare or add
+  one you already own.
 - The email addresses of the organizers.
 
 Cloudflare sometimes renames menus. If a name below is different, look for the closest one.
 
-## Part 0: Add your domain to Cloudflare (once)
+## Part 0: Get a domain in Cloudflare (once)
 
 Access only works for domains in your Cloudflare account. Until the domain is there, the **Domain** list in
-Part 4 is empty.
+Part 4 is empty. Do A if you need a new domain, or B if you already own one.
 
-1. Log in at https://dash.cloudflare.com, choose **Add a domain**, type the domain, for example `misiadobro.bg`,
-   and continue.
-2. Choose the **Free** plan.
-3. Cloudflare looks for the domain's DNS records and shows what it found.
+### A: Buy a new domain in Cloudflare
+
+This is the simplest way: the domain is ready for the website and the login right away.
+
+1. Log in at https://dash.cloudflare.com and choose **Domain Registration**, **Register Domains**.
+2. Search for the domain, for example `misiadobro.com`, and choose **Purchase**. Cloudflare charges what the
+   domain costs, with nothing added. It does not sell every ending: `.bg`, for example, is not available.
+3. Fill in the owner's details (the organization) and pay. Turn on **Auto renew**, so the domain does not run
+   out during the campaign.
+4. The domain appears under **Websites** as **Active** within a few minutes.
+
+### B: Use a domain you already own
+
+Use this for a domain bought somewhere else, for example a `.bg` domain.
+
+1. Choose **Add a domain**, type the domain, and continue. Choose the **Free** plan.
+2. Cloudflare looks for the domain's DNS records and shows what it found.
    - If the domain already has a website or email, check that the list has the same records as your current
      DNS provider, especially **MX** (email) and **TXT**. Add the missing ones before you continue, or the
-     website or email stops working after step 4.
+     website or email stops working after step 3.
    - If it found 0 records and the domain has no website or email yet, that is normal. Continue.
-4. Cloudflare shows two nameservers, for example `ana.ns.cloudflare.com`. Log in where you registered the
+3. Cloudflare shows two nameservers, for example `ana.ns.cloudflare.com`. Log in where you registered the
    domain and replace its nameservers with these two.
-5. Wait until Cloudflare shows the domain as **Active**. It emails you when it is. This usually takes an hour
+4. Wait until Cloudflare shows the domain as **Active**. It emails you when it is. This usually takes an hour
    or less, sometimes up to a day.
 
-Then choose the website's address:
+### Choose the website's address
 
-- the whole domain, for example `misiadobro.bg`, or
-- a subdomain, for example `koleda.misiadobro.bg`, if the domain already has another website.
+- the whole domain, for example `misiadobro.com`, or
+- a subdomain, for example `koleda.misiadobro.com`, if the domain already has another website.
 
 Everywhere this guide says `YOUR-DOMAIN`, use this address.
 
@@ -113,10 +127,10 @@ Do not use any of these as the Include rule. Each of them lets strangers in:
    - `"ACCESS_AUD"`: the AUD tag from Part 4
    - `"ADMIN_EMAILS"`: the same addresses as in the `Organizers` policy, separated by commas, for example
      `"maria@example.org, ivan@example.org"`
-   - `"SITE_URL"`: the website's address from Part 0, with `https://`, for example `"https://misiadobro.bg"`
+   - `"SITE_URL"`: the website's address from Part 0, with `https://`, for example `"https://misiadobro.com"`
 
    Also under `"production"`, in `"routes"`, replace `PASTE-YOUR-DOMAIN` with the same address without
-   `https://`, for example `misiadobro.bg`. Cloudflare then makes the DNS record for the website by itself.
+   `https://`, for example `misiadobro.com`. Cloudflare then makes the DNS record for the website by itself.
    If a record with that name already exists, putting the website online fails. Delete the old record in
    Cloudflare under **DNS**, **Records** first.
 2. Leave `"workers_dev": false` and `"preview_urls": false` as they are. Then the website has no second address
@@ -179,7 +193,7 @@ You can send them this:
   registered yet, or the registration may not be finished. Ask the place where you registered it. A domain
   that is not registered cannot become **Active** in Cloudflare.
 - **The domain stays "Pending" in Cloudflare:** the nameservers at the registrar have not been changed to the
-  two from Part 0 yet, or the change has not reached everyone. Check them, then wait a few more hours.
+  two from Part 0 B yet, or the change has not reached everyone. Check them, then wait a few more hours.
 - **The Domain list in Part 4 is empty:** the domain is not in this Cloudflare account yet, or not **Active**
   (Part 0).
 - **"Forbidden" after logging in:** the website's own check refused you. Usually the address is missing from
