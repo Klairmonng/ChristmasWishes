@@ -195,6 +195,10 @@ The data (children, offers, settings) stays in Cloudflare when you put a new ver
 
 ## Problems
 
+- **Part 7, step 4 says "You need a workers.dev subdomain" (code 10063):** this happens once on a new
+  account. In the Cloudflare dashboard, open **Workers & Pages** (under **Compute**). Opening it creates the
+  subdomain. If it asks you to choose a name, any name is fine. Then run step 4 again. The website still does
+  not get a `workers.dev` address, because `"workers_dev"` is `false`.
 - **Part 7, step 4 fails because a DNS record already exists:** in Cloudflare, open your domain, **DNS**,
   **Records**, delete the record named like `YOUR-DOMAIN`, and run step 4 again.
 - **Offers fail with "The security check failed":** the Turnstile secret key is missing (Part 7, step 5), or the
