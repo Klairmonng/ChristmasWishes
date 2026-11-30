@@ -132,8 +132,8 @@ website address and delete `EMAIL_ALLOWLIST`.
 Good to know:
 
 - The site waits up to 30 seconds before it shows changes you make in the Sheet.
-- The Sheet sends most emails within 5 minutes. To send them right away, use the **Коледни желания** menu,
-  **Пусни проверката сега**.
+- When you change something in the Sheet, for example a status, the email usually goes out within a minute.
+  Reminders and other timed emails go out within 5 minutes.
 
 ## Email texts and placeholders
 
@@ -246,5 +246,7 @@ Until it is set up, the live admin page shows "Forbidden" to everyone, including
 3. In PowerShell, run `cd apps\apps-script` and then `npm run push`.
 4. In the Apps Script tab: **Deploy**, **Manage deployments**, click the pencil icon, set **Version** to
    **New version**, and click **Deploy**. The web app address stays the same.
+5. In the Sheet, reload the page and use the menu **Коледни желания**, **Настрой / поправи таблицата**. This adds
+   anything new the update needs. It does not delete any data.
 
 More technical detail: [apps/apps-script/README.md](apps/apps-script/README.md).

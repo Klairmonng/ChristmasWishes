@@ -10,6 +10,13 @@ import { applyAddressDropdown, runSetup } from './setup';
 
 const MAX_LOG_ROWS = 5000;
 const KEEP_LOG_ROWS = 4000;
+/** Cache flags so edits made while the job runs get one more run instead of a second, competing job. */
+const JOB_RUNNING = 'jobRunning';
+const JOB_AGAIN = 'jobAgain';
+const JOB_FLAG_TTL_S = 300;
+const MAX_EXTRA_RUNS = 3;
+/** Edits in these tabs can need emails or codes right away. */
+const EDIT_TABS: readonly string[] = [TAB.claims, TAB.children, TAB.settings];
 
 /** The Worker's signed RPC calls. Apps Script can't read headers, so everything is in the body. */
 export function doPost(e: GoogleAppsScript.Events.DoPost) {
@@ -28,8 +35,41 @@ export function doGet() {
   return ContentService.createTextOutput('ok');
 }
 
-/** Time-driven job (every 5 min): codes, expiry, approvals, notifications, reminders, deletion, digest. */
+/**
+ * The job: codes, expiry, approvals, notifications, reminders, deletion, digest. Runs every 5 minutes and
+ * right after organizers edit the Sheet (`onSheetEdit`).
+ */
 export function runJob(): TickReport {
+  const cache = CacheService.getScriptCache();
+  cache.put(JOB_RUNNING, '1', JOB_FLAG_TTL_S);
+  try {
+    let report = runJobOnce();
+    for (let i = 0; i < MAX_EXTRA_RUNS && cache.get(JOB_AGAIN); i++) {
+      cache.remove(JOB_AGAIN);
+      report = runJobOnce();
+    }
+    return report;
+  } finally {
+    cache.remove(JOB_RUNNING);
+  }
+}
+
+/**
+ * Installable on-edit trigger (set up by `setup`), so a status change sends its email within seconds
+ * instead of waiting for the 5-minute run. Runs as the Sheet's owner, whoever made the edit.
+ */
+export function onSheetEdit(e: GoogleAppsScript.Events.SheetsOnEdit) {
+  const tab = e?.range?.getSheet().getName() ?? '';
+  if (!EDIT_TABS.includes(tab)) return;
+  const cache = CacheService.getScriptCache();
+  if (cache.get(JOB_RUNNING)) {
+    cache.put(JOB_AGAIN, '1', JOB_FLAG_TTL_S);
+    return;
+  }
+  runJob();
+}
+
+function runJobOnce(): TickReport {
   const ctx = gasContext();
   const { repo, deps } = ctx;
   deps.lock.run(() => {
