@@ -8,7 +8,7 @@ This guide is for the Cloudflare version of the website. When you are done:
   password.
 - Only the email addresses you list can get in.
 
-It takes about 30 minutes.
+It takes about 30 minutes, plus waiting for the domain in Part 0.
 
 ## How the protection works
 
@@ -23,10 +23,35 @@ There are two locks, and both must say yes:
 ## What you need
 
 - A Cloudflare account. Turn on two-step login for it (**My Profile**, **Authentication**).
-- The website's domain added to that Cloudflare account. Access only works for domains in your account.
+- A registered domain for the website, for example `misiadobro.bg`. Part 0 adds it to Cloudflare.
 - The email addresses of the organizers.
 
 Cloudflare sometimes renames menus. If a name below is different, look for the closest one.
+
+## Part 0: Add your domain to Cloudflare (once)
+
+Access only works for domains in your Cloudflare account. Until the domain is there, the **Domain** list in
+Part 4 is empty.
+
+1. Log in at https://dash.cloudflare.com, choose **Add a domain**, type the domain, for example `misiadobro.bg`,
+   and continue.
+2. Choose the **Free** plan.
+3. Cloudflare looks for the domain's DNS records and shows what it found.
+   - If the domain already has a website or email, check that the list has the same records as your current
+     DNS provider, especially **MX** (email) and **TXT**. Add the missing ones before you continue, or the
+     website or email stops working after step 4.
+   - If it found 0 records and the domain has no website or email yet, that is normal. Continue.
+4. Cloudflare shows two nameservers, for example `ana.ns.cloudflare.com`. Log in where you registered the
+   domain and replace its nameservers with these two.
+5. Wait until Cloudflare shows the domain as **Active**. It emails you when it is. This usually takes an hour
+   or less, sometimes up to a day.
+
+Then choose the website's address:
+
+- the whole domain, for example `misiadobro.bg`, or
+- a subdomain, for example `koleda.misiadobro.bg`, if the domain already has another website.
+
+Everywhere this guide says `YOUR-DOMAIN`, use this address.
 
 ## Part 1: Turn on Zero Trust (once)
 
@@ -67,8 +92,10 @@ Do not use any of these as the Include rule. Each of them lets strangers in:
 1. Go to **Zero Trust**, **Access controls**, **Applications**, choose **Create new application**, then
    **Self-hosted and private**.
 2. If it asks for a name, write `Christmas Wishes admin`.
-3. Choose **Add public hostname**. As **Domain**, choose your website's domain. In the **Path** box, type `admin`.
-4. Choose **Add public hostname** again, with the same domain, and type `admin/*` in the **Path** box.
+3. Choose **Add public hostname**. As **Domain**, choose your domain from Part 0. If the website is on a
+   subdomain, type it in the **Subdomain** box, for example `koleda`. In the **Path** box, type `admin`.
+4. Choose **Add public hostname** again, with the same domain and subdomain, and type `admin/*` in the
+   **Path** box.
    You need both: `admin/*` does not cover the page `/admin` itself, and `admin` alone may not cover the pages
    under it, such as the CSV downloads.
 5. Under **Access policies**, add the `Organizers` policy from Part 3.
@@ -86,6 +113,12 @@ Do not use any of these as the Include rule. Each of them lets strangers in:
    - `"ACCESS_AUD"`: the AUD tag from Part 4
    - `"ADMIN_EMAILS"`: the same addresses as in the `Organizers` policy, separated by commas, for example
      `"maria@example.org, ivan@example.org"`
+   - `"SITE_URL"`: the website's address from Part 0, with `https://`, for example `"https://misiadobro.bg"`
+
+   Also under `"production"`, in `"routes"`, replace `PASTE-YOUR-DOMAIN` with the same address without
+   `https://`, for example `misiadobro.bg`. Cloudflare then makes the DNS record for the website by itself.
+   If a record with that name already exists, putting the website online fails. Delete the old record in
+   Cloudflare under **DNS**, **Records** first.
 2. Leave `"workers_dev": false` and `"preview_urls": false` as they are. Then the website has no second address
    without the login.
 3. In the Cloudflare dashboard, open your domain, then **SSL/TLS**, **Edge Certificates**, and turn on
@@ -142,6 +175,13 @@ You can send them this:
 
 ## Problems
 
+- **Cloudflare found 0 DNS records, but the domain should have a website or email:** the domain may not be
+  registered yet, or the registration may not be finished. Ask the place where you registered it. A domain
+  that is not registered cannot become **Active** in Cloudflare.
+- **The domain stays "Pending" in Cloudflare:** the nameservers at the registrar have not been changed to the
+  two from Part 0 yet, or the change has not reached everyone. Check them, then wait a few more hours.
+- **The Domain list in Part 4 is empty:** the domain is not in this Cloudflare account yet, or not **Active**
+  (Part 0).
 - **"Forbidden" after logging in:** the website's own check refused you. Usually the address is missing from
   `ADMIN_EMAILS`, or `ACCESS_AUD` or `ACCESS_TEAM_DOMAIN` has a typo. To see the exact reason, run this in
   PowerShell in the folder `apps\worker`, then open the admin page again:
