@@ -35,6 +35,8 @@ export interface StoreConfig {
   /** Local only: clock offset and test data on the admin page. */
   localTools: boolean;
   send: SendConfig;
+  /** Live-site settings that are missing or still a PASTE- placeholder (see `setupProblems`). */
+  setupProblems?: string[];
 }
 
 export interface OutboxView {
@@ -244,7 +246,7 @@ export class StoreCore {
   /** Problems with the setup that organizers should see at the top of the admin page. */
   configWarnings(): string[] {
     const s = this.cfg.send;
-    const out: string[] = [];
+    const out: string[] = [...(this.cfg.setupProblems ?? [])];
     if (!this.cfg.siteUrl) out.push('SITE_URL is not set: links in emails will not work.');
     if (s.emailProvider === 'log') out.push('Emails are not sent (EMAIL_PROVIDER=log). They are only shown below.');
     else if (s.emailProvider !== 'brevo') out.push('EMAIL_PROVIDER is not set: emails wait in the queue and are not sent.');

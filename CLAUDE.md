@@ -31,6 +31,7 @@ and give the gift; organizers collect and deliver. BG (default), MK, EN. GDPR ap
 - Local admin is only a test stand-in; in production the Google Sheet is the admin panel.
 - Cloudflare /admin: Access JWT checked in the Worker; outside local `ADMIN_EMAILS` is required (free-mail `@domains` ignored). Local bypass only for loopback requests without proxy headers, and `local:cf` binds 127.0.0.1 because wrangler's Explorer API on the same port reads and writes DO storage. Never bind it to 0.0.0.0.
 - Cloudflare store starts empty, also locally (organizers add children by hand). Local-only admin buttons: "Add test children" and "Delete all data on this computer" (needs the tick box). Organizer login setup: `docs/admin-access.md`.
+- Production deploy: `env.production.build` runs `apps/worker/scripts/check-production-config.mjs`, which refuses `PASTE-` values, an empty `ADMIN_EMAILS`, a Turnstile test key or `workers_dev`. On the live /admin, `setupProblems` (`apps/worker/src/store/config.ts`) shows placeholders and a missing `TURNSTILE_SECRET` as yellow notes. Live site: misiadobro.org.
 - Email placeholders: `EMAIL_PLACEHOLDER_GUIDE` in `packages/core/src/render.ts` is the one source (admin guide table; `docs/email-texts.md` table mirrors it).
 
 ## How we work

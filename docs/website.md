@@ -131,6 +131,9 @@ In PowerShell, go to the project folder and run these commands one at a time.
    npx wrangler deploy --env production
    ```
    At the end it lists `YOUR-DOMAIN`. Cloudflare makes the DNS record for it by itself.
+
+   First it checks the file from Part 6. If a value still says `PASTE-`, or a required one is empty, it stops
+   with "Not deployed" and lists what to fix. Nothing goes online until the list is empty.
 5. Store the Turnstile secret key. Paste it when asked and press Enter:
    ```powershell
    npx wrangler secret put TURNSTILE_SECRET --env production
@@ -195,6 +198,9 @@ The data (children, offers, settings) stays in Cloudflare when you put a new ver
 
 ## Problems
 
+- **The admin page shows yellow notes at the top:** each one names a setting that is missing or still a
+  placeholder, and says how to fix it. For example, "TURNSTILE_SECRET is not set" means every offer fails until
+  you run Part 7, step 5.
 - **Part 7, step 4 says "You need a workers.dev subdomain" (code 10063):** this happens once on a new
   account. In the Cloudflare dashboard, open **Workers & Pages** (under **Compute**). Opening it creates the
   subdomain. If it asks you to choose a name, any name is fine. Then run step 4 again. The website still does

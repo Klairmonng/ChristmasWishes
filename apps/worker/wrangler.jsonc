@@ -52,6 +52,8 @@
     // Secrets (not here): BREVO_API_KEY, TURNSTILE_SECRET via `npx wrangler secret put NAME --env production`.
     "production": {
       "name": "christmas-wishes",
+      // Stops the deploy while settings below still say PASTE- or are missing.
+      "build": { "command": "node scripts/check-production-config.mjs" },
       "workers_dev": false,
       "preview_urls": false,
       "routes": [{ "pattern": "PASTE-YOUR-DOMAIN", "custom_domain": true }],
