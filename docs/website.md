@@ -199,6 +199,11 @@ The data (children, offers, settings) stays in Cloudflare when you put a new ver
   account. In the Cloudflare dashboard, open **Workers & Pages** (under **Compute**). Opening it creates the
   subdomain. If it asks you to choose a name, any name is fine. Then run step 4 again. The website still does
   not get a `workers.dev` address, because `"workers_dev"` is `false`.
+- **Part 7, step 4 says "Can't infer zone from route" (code 10082):** Cloudflare cannot find `YOUR-DOMAIN` in
+  this account. Either the domain is not bought yet, it is still **Pending**, or it is in another Cloudflare
+  account. Check under **Domain Registration** and **Websites** that the domain is there and **Active**, in the
+  same account you logged in to with `npx wrangler login` (`npx wrangler whoami` shows which). Then run step 4
+  again. Until then the website is uploaded but has no address, so nobody can open it.
 - **Part 7, step 4 fails because a DNS record already exists:** in Cloudflare, open your domain, **DNS**,
   **Records**, delete the record named like `YOUR-DOMAIN`, and run step 4 again.
 - **Offers fail with "The security check failed":** the Turnstile secret key is missing (Part 7, step 5), or the
