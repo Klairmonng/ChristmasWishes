@@ -216,8 +216,7 @@ The data (children, offers, settings) stays in Cloudflare when you put a new ver
   again. Until then the website is uploaded but has no address, so nobody can open it.
 - **Part 7, step 4 fails because a DNS record already exists:** in Cloudflare, open your domain, **DNS**,
   **Records**, delete the record named like `YOUR-DOMAIN`, and run step 4 again.
-- **Offers fail with "The security check failed":** the Turnstile secret key is missing (Part 7, step 5), or the
-  widget's hostname in Part 2 is not exactly `YOUR-DOMAIN`.
+- **Offers fail with "The security check failed":** see "When the security check fails" below.
 - **No emails arrive:** read the notes at the top of the admin page and the **Emails and SMS** section. If it
   says the Brevo key is missing, run Part 7, step 6 again. If emails show as failed, check in Brevo that the
   domain is verified (Part 4).
@@ -226,3 +225,33 @@ The data (children, offers, settings) stays in Cloudflare when you put a new ver
   [Admin page: only for the organizers](admin-access.md#problems).
 - **To see what the website does right now:** in PowerShell, in the folder `apps\worker`, run
   `npx wrangler tail --env production` and use the site. Press Ctrl+C to stop.
+
+## When the security check fails
+
+The security check (Turnstile, Part 2) has two keys that must come from the same widget: the **site key** in
+`wrangler.jsonc`, and the **secret key** stored with `npx wrangler secret put`. Check these in order.
+
+1. **Does the website use your site key?** Open `https://YOUR-DOMAIN/api/children` in the browser and look
+   for `"turnstileSiteKey"`. It must be the **Site key** of your widget. If it says `PASTE-TURNSTILE-SITE-KEY`
+   or starts with `1x0000`, fill in `"TURNSTILE_SITEKEY"` (Part 6) and run Part 7, step 4 again.
+2. **Does the box appear on the offer form?** Open a child's offer page. Above the button you should see a
+   Cloudflare box, for example "Verify you are human" or "Потвърждавам, че съм човек". If it shows an error
+   instead, open the widget in Cloudflare under **Turnstile** and check that **Hostnames** lists `YOUR-DOMAIN`.
+3. **What does Cloudflare say?** In PowerShell, in the folder `apps\worker`, run:
+   ```powershell
+   npx wrangler tail --env production
+   ```
+   Make a test offer on the website and tick the box. A line starting with `[turnstile] failed:` says why:
+
+   | The line says | What to do |
+   |---|---|
+   | `TURNSTILE_SECRET is not set` | Store the secret key: Part 7, step 5. |
+   | `invalid-input-secret` | The stored secret key is wrong. Copy the **Secret key** again from the same widget as the site key and run Part 7, step 5 again. |
+   | `invalid-input-response` | The site key and the secret key come from different widgets. Use both from the same widget. |
+   | `no token from the form` | The box was not ticked or did not finish. The form asks donors to tick it. If the box never appears, see step 2. |
+   | `timeout-or-duplicate` | The check was too old (about 5 minutes) or used twice. Reload the page and try again. |
+
+   Press Ctrl+C to stop.
+
+After you store a new secret key, it works at once. After you change the site key in `wrangler.jsonc`, run
+Part 7, step 4 again, then wait 30 seconds and reload the offer page.
