@@ -110,23 +110,88 @@ function layoutText(cat: Catalog, content: EmailContent, data: EmailData): strin
   return lines.join('\n');
 }
 
-/** Placeholders organizers can use in their own email texts. */
-export const EMAIL_PLACEHOLDERS: Record<string, string> = {
-  name: "donor's name",
-  child: "child's first name",
-  age: "child's age",
-  wish: "child's wish",
-  code: 'gift code',
-  deadline: 'deadline for the gift',
-  confirmBy: 'time limit for pressing the email link',
-  handoff: 'how the gift reaches the volunteers (pickup, drop-off or courier sentence)',
-  budget: 'budget hint (if switched on) and "new items only"',
-  dropoff: 'drop-off place',
-  tracking: 'courier tracking number',
-  organizerEmail: 'public contact email',
-};
+/** One placeholder organizers can use in their own email texts. */
+export interface PlaceholderInfo {
+  /** A few words, for short lists. */
+  short: string;
+  /** What it becomes when the email is sent. */
+  meaning: string;
+  /** When it is empty, where it fits, what else to know. */
+  note: string;
+}
 
-function placeholderValues(cat: Catalog, d: EmailData): Record<string, string> {
+/** The placeholders organizers can use in their own email texts, with the guide shown on the admin page. */
+export const EMAIL_PLACEHOLDER_GUIDE = {
+  name: {
+    short: "donor's name",
+    meaning: 'The donor\'s name, as they typed it on the form.',
+    note: 'Every email already starts with a greeting that has the name in it, so the text rarely needs it.',
+  },
+  child: {
+    short: "child's first name",
+    meaning: 'The child\'s first name. English emails use the Latin spelling ("First name in Latin", or spelled out automatically).',
+    note: 'Used in every built-in email.',
+  },
+  age: {
+    short: "child's age",
+    meaning: 'The age as a number only, for example 7.',
+    note: 'Add the word yourself, for example "{age} years old" or "на {age} години".',
+  },
+  wish: {
+    short: "child's wish",
+    meaning: 'The child\'s wish in the email\'s language. Without a Macedonian or English wish, the Bulgarian one is used.',
+    note: '',
+  },
+  code: {
+    short: 'gift code',
+    meaning: 'The child\'s code, for example CW-001. Donors write it on the package.',
+    note: 'The built-in texts show it only once the gift is confirmed ("Gift confirmed", "Reminder"), so nobody labels a gift before it is approved.',
+  },
+  deadline: {
+    short: 'deadline for the gift',
+    meaning: 'The deadline from Settings, as a day and month.',
+    note: '{handoff} already contains it.',
+  },
+  confirmBy: {
+    short: 'time limit for pressing the email link',
+    meaning: 'The date and time until which the donor must press the link in the email.',
+    note: 'Use it only in "Confirm your email (link)". In other emails it can be empty or out of date.',
+  },
+  handoff: {
+    short: 'how the gift reaches the volunteers (pickup, drop-off or courier sentence)',
+    meaning: 'One sentence that tells the donor what to do next. It depends on how they chose to give the gift: pickup, drop-off or courier.',
+    note: 'Already contains the deadline, and for drop-off the drop-off place.',
+  },
+  budget: {
+    short: 'budget hint (if switched on) and "new items only"',
+    meaning: 'Your budget hint from Settings, followed by the sentence "New toys and items only, please."',
+    note: 'When the budget hint is switched off, only the "new items only" sentence.',
+  },
+  dropoff: {
+    short: 'drop-off place',
+    meaning: 'The drop-off place from Settings, in the email\'s language.',
+    note: 'Only useful for donors who bring the gift themselves. Empty when no drop-off place is set.',
+  },
+  tracking: {
+    short: 'courier tracking number',
+    meaning: 'The tracking number the donor entered on their status page.',
+    note: 'Use it only in "Tracking number received". Empty before the donor enters one.',
+  },
+  organizerEmail: {
+    short: 'public contact email',
+    meaning: 'The public contact email from Settings.',
+    note: 'The footer of every email already shows it.',
+  },
+} as const satisfies Record<string, PlaceholderInfo>;
+
+export type PlaceholderKey = keyof typeof EMAIL_PLACEHOLDER_GUIDE;
+
+/** Placeholder → a few words. */
+export const EMAIL_PLACEHOLDERS: Record<string, string> = Object.fromEntries(
+  Object.entries(EMAIL_PLACEHOLDER_GUIDE).map(([key, info]) => [key, info.short]),
+);
+
+function placeholderValues(cat: Catalog, d: EmailData): Record<PlaceholderKey, string> {
   return {
     name: d.donorName,
     child: d.childName,
@@ -142,6 +207,10 @@ function placeholderValues(cat: Catalog, d: EmailData): Record<string, string> {
     organizerEmail: d.organizerEmail,
   };
 }
+
+/** What each placeholder becomes in an email in `lang` with these details (for previews and the guide). */
+export const emailPlaceholderValues = (lang: Lang, data: EmailData): Record<PlaceholderKey, string> =>
+  placeholderValues(CATALOGS[lang], data);
 
 export const fillPlaceholders = (text: string, values: Record<string, string>) =>
   text.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? values[key]! : match));

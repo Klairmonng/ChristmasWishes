@@ -92,6 +92,12 @@ function loadTurnstile(siteKey: string) {
   document.head.append(s);
 }
 
+/** A token works once, and the server spends it on every try that passes its own field check. */
+function resetTurnstile() {
+  turnstileToken = '';
+  if (window.turnstile && widgetId !== undefined) window.turnstile.reset(widgetId);
+}
+
 /** Shows, hides and marks fields as the organizers set them in Settings. */
 function applyFieldSettings(campaign: ChildrenView['campaign']) {
   for (const [field, mode] of Object.entries(campaign.fields)) {
@@ -213,6 +219,13 @@ form.addEventListener('submit', async (e) => {
     turnstileToken,
   };
 
+  // The widget is on the page but not done yet (for example the box is not ticked): sending now would
+  // only fail the security check.
+  if (widgetId !== undefined && !turnstileToken) {
+    showAlert(t.errors.turnstile_missing);
+    return;
+  }
+
   submit.disabled = true;
   submit.textContent = t.claim.sending;
   const res = await api<{ statusToken: string }>('/api/claims', body);
@@ -253,6 +266,8 @@ form.addEventListener('submit', async (e) => {
     return;
   }
 
+  resetTurnstile(); // any failure: the next try needs a fresh token
+
   if (res.error === 'validation' && res.fields) {
     // Organizers may have changed the form settings since this page loaded. If the backend flags a field
     // this form hides, load the current settings so the donor can see and fill it in.
@@ -278,10 +293,6 @@ form.addEventListener('submit', async (e) => {
     return;
   }
 
-  if (res.error === 'turnstile_failed' && window.turnstile) {
-    turnstileToken = '';
-    window.turnstile.reset(widgetId);
-  }
   if (['child_taken', 'child_not_found', 'campaign_closed', 'already_applied'].includes(res.error)) {
     form.hidden = true;
     showAlert(errorText(res.error), h('a', { href: link('wishes/') }, t.claim.backToWishes));

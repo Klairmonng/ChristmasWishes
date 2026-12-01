@@ -4,6 +4,9 @@ import {
   DEFAULT_SETTINGS,
   defaultEmailText,
   EMAIL_KINDS,
+  EMAIL_PLACEHOLDER_GUIDE,
+  EMAIL_PLACEHOLDERS,
+  emailPlaceholderValues,
   LANGS,
   renderEmail,
   resolveSettings,
@@ -94,5 +97,24 @@ describe('editable email texts', () => {
       },
     });
     expect(s.emailTexts).toEqual({ 'confirmed.bg': { subject: 'A', body: 'B\nC' } });
+  });
+});
+
+describe('placeholder guide', () => {
+  it('documents every placeholder the emails fill in, and nothing else', () => {
+    for (const lang of LANGS) {
+      expect(Object.keys(emailPlaceholderValues(lang, data)).sort()).toEqual(Object.keys(EMAIL_PLACEHOLDER_GUIDE).sort());
+    }
+    for (const [key, info] of Object.entries(EMAIL_PLACEHOLDER_GUIDE)) {
+      expect(info.meaning, key).not.toBe('');
+      expect(EMAIL_PLACEHOLDERS[key]).toBe(info.short);
+    }
+  });
+
+  it('gives the values a donor would get', () => {
+    const bg = emailPlaceholderValues('bg', data);
+    expect(bg).toMatchObject({ name: 'Георги', child: 'Мария', age: '7', code: 'CW-001', deadline: '15 декември', tracking: '123456' });
+    expect(bg.budget).toContain('Около €25');
+    expect(bg.handoff).toContain('15 декември');
   });
 });

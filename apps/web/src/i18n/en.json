@@ -167,6 +167,7 @@
     "child_not_found": "This wish isn't available.",
     "rate_limited": "Too many attempts. Please try again in a few minutes.",
     "turnstile_failed": "The security check failed. Please try again.",
+    "turnstile_missing": "Please complete the security check above the button (tick the box if there is one), then press the button again.",
     "backend_unavailable": "The system is temporarily unavailable. Please try again in a minute.",
     "internal": "Something went wrong. Please try again.",
     "not_found": "We couldn't find this donation. Please open the link from your email again.",

@@ -6,9 +6,13 @@
   "assets": {
     "directory": "../web/dist",
     "binding": "ASSETS",
-    "html_handling": "auto-trailing-slash"
+    "html_handling": "auto-trailing-slash",
+    // /admin is always answered by the Worker, never by a static file.
+    "run_worker_first": ["/api/*", "/admin", "/admin/*"]
   },
   "observability": { "enabled": true },
+  // The Cloudflare backend: one SQLite-backed Durable Object (available on the free plan).
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["WishesStore"] }],
   // Local defaults. Staging/production override these and set secrets with `wrangler secret put`.
   "vars": {
     "ENVIRONMENT": "local",
@@ -25,6 +29,56 @@
         "BACKEND_URL": "",
         "TURNSTILE_SITEKEY": "1x00000000000000000000AA"
       }
+    },
+    // `npm run local:cf`: the Cloudflare backend on this computer. Data stays in .wrangler/state.
+    // Emails are only shown on http://localhost:8787/admin unless .dev.vars.cf sets up Brevo.
+    // It listens on 127.0.0.1 only: wrangler's local data explorer on the same port can read and change
+    // all data, and /admin needs no login here. Phones: use a cloudflared tunnel (README).
+    "cf": {
+      // Local test settings (no login, test clock, Turnstile optional) must never get a public address.
+      "workers_dev": false,
+      "preview_urls": false,
+      "vars": {
+        "ENVIRONMENT": "local",
+        "BACKEND": "do",
+        "BACKEND_URL": "",
+        "SITE_URL": "http://localhost:8787",
+        "TURNSTILE_SITEKEY": "1x00000000000000000000AA"
+      },
+      "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "WishesStore" }] },
+      "triggers": { "crons": ["*/2 * * * *"] }
+    },
+    // The live site on Cloudflare: `npx wrangler deploy --env production` (step by step: docs/website.md).
+    // Secrets (not here): BREVO_API_KEY, TURNSTILE_SECRET via `npx wrangler secret put NAME --env production`.
+    "production": {
+      "name": "christmas-wishes",
+      // Stops the deploy while settings below still say PASTE- or are missing.
+      "build": { "command": "node scripts/check-production-config.mjs" },
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [{ "pattern": "PASTE-YOUR-DOMAIN", "custom_domain": true }],
+      "vars": {
+        "ENVIRONMENT": "production",
+        "BACKEND": "do",
+        "BACKEND_URL": "",
+        "STORE_JURISDICTION": "eu",
+        "SITE_URL": "https://PASTE-YOUR-DOMAIN",
+        "TURNSTILE_SITEKEY": "PASTE-TURNSTILE-SITE-KEY",
+        "ACCESS_TEAM_DOMAIN": "PASTE-TEAM.cloudflareaccess.com",
+        "ACCESS_AUD": "PASTE-ACCESS-AUD-TAG",
+        // Required: /admin refuses everyone while this is empty. Organizer emails, comma separated.
+        // "@yourdomain.org" works for your own domain; free providers such as @gmail.com are ignored.
+        "ADMIN_EMAILS": "",
+        "EMAIL_PROVIDER": "brevo",
+        "EMAIL_FROM": "PASTE-SENDER-EMAIL",
+        "EMAIL_FROM_NAME": "Коледни желания",
+        "EMAIL_REPLY_TO": "",
+        "EMAIL_ALLOWLIST": "",
+        "SMS_PROVIDER": "",
+        "SMS_SENDER": ""
+      },
+      "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "WishesStore" }] },
+      "triggers": { "crons": ["*/2 * * * *"] }
     }
   }
 }

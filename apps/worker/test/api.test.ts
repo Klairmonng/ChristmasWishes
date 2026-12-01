@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { tick } from '@cw/core';
 import { startLocalBackend } from '../../local-backend/src/server';
 import { handleApi } from '../src/api';
@@ -185,6 +185,21 @@ describe('worker API', () => {
     });
     expect(res.status).toBe(400);
     expect(((await res.json()) as any).error).toBe('turnstile_failed');
+  });
+
+  it('logs why Turnstile failed, without the secret', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fakeFetch: typeof fetch = async (input, init) => {
+      if (String(input).includes('turnstile')) return new Response(JSON.stringify({ success: false, 'error-codes': ['invalid-input-secret'] }));
+      return fetch(input, init);
+    };
+    await call(runtime({ fetch: fakeFetch }), 'POST', '/api/claims', form({ childCode: 'CW-007' }), { ...env, TURNSTILE_SECRET: 'wrong-secret' });
+    await call(runtime(), 'POST', '/api/claims', form({ childCode: 'CW-007', turnstileToken: '' }), { ...env, TURNSTILE_SECRET: 'wrong-secret' });
+    const logged = warn.mock.calls.map((c) => c.join(' ')).join(' | ');
+    warn.mockRestore();
+    expect(logged).toContain('invalid-input-secret');
+    expect(logged).toContain('no token from the form');
+    expect(logged).not.toContain('wrong-secret');
   });
 
   it('never skips Turnstile outside local', async () => {
