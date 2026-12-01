@@ -218,7 +218,7 @@ Rendered by `core` in the donor's language, sent from Apps Script through Brevo,
 | `declined` | Another donor was confirmed first; link to choose another wish | — |
 | `resend_links` ticked | Status link (plus confirm link while still `reserved`) | — |
 | Organizers: a new offer is `pending` | "New offer for CW-001 waiting for approval" (no donor data) | — |
-| Organizers: a claim is confirmed without approval | "New confirmed gift CW-001 – Мария, 7 г." with the child's details and the donor's name, phone and email (no home address); organizers delete these emails after the campaign | — |
+| Organizers: a claim is confirmed without approval | "New confirmed gift CW-001 – Мария, 7 г." with the child's details, the donor's name and every donor form field switched on in Settings; organizers delete these emails after the campaign | — |
 | Organizers: errors | Daily digest, only when the Log has errors | — |
 
 - Donors without an email (field off or left empty) get no emails; they follow the status page and SMS.

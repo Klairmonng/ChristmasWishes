@@ -21,7 +21,7 @@ recruited through shared links, without manual matching or double gifts.
 5. As a donor I get email (and optional SMS) when my gift is confirmed and delivered.
 6. As an organizer I add children, publish them, and change claim statuses in the Sheet.
 7. As an organizer I close the campaign with one checkbox.
-8. As an organizer I'm alerted about new confirmed gifts with the child's details and the donor's contact details (name, phone, email) so I can reach the donor; error alerts carry no donor data. I delete these emails after the campaign.
+8. As an organizer I'm alerted about new confirmed gifts with the child's details and the donor's details (name plus the form fields switched on in Settings) so I can reach the donor; error alerts carry no donor data. I delete these emails after the campaign.
 9. As a tester I run the whole system locally with fake data and see every email/SMS in an Outbox.
 
 ## Success metrics

@@ -111,7 +111,7 @@ describe('confirm / status / cancel', () => {
     expect(r.ok && r.value.status).toBe('confirmed');
     expect(t.emails.map((e) => e.kind)).toEqual(['reserved', 'confirmed', 'organizer_confirmed']);
     expect(t.emails[2]!.to).toBe('org@example.org');
-    // the organizer alert carries the child's details and the donor's contact details, but not their home address
+    // the organizer alert carries the child's details and every donor form field switched on (all, by default)
     const org = t.emails[2]!;
     expect(org.subject).toContain('CW-001 – Мария, 7 г.');
     expect(org.subject).not.toContain('Георги');
@@ -123,16 +123,15 @@ describe('confirm / status / cancel', () => {
       'Дарител: Георги Петров',
       'Телефон: +359888123456',
       'Имейл: georgi@example.com',
+      'Община: Благоевград',
+      'Адрес за вземане: ул. Тодор Александров 1',
       'Удобно време за връзка: Събота и неделя',
       'изтрийте имейла след края на кампанията, най-късно на 31 януари',
     ]) {
       expect(org.text).toContain(s);
     }
     expect(org.html).toContain('georgi@example.com');
-    for (const s of ['Тодор Александров', 'Благоевград']) {
-      expect(org.text).not.toContain(s);
-      expect(org.html).not.toContain(s);
-    }
+    expect(org.text).not.toContain('Бележка от дарителя'); // optional and left empty
     expect(t.sms).toHaveLength(1);
     expect(t.sms[0]!.to).toBe('+359888123456');
     // confirming twice is harmless
