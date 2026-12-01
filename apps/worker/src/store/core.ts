@@ -22,6 +22,7 @@ import {
   type Settings,
   type TickReport,
 } from '@cw/core';
+import { EmailEvents, type EmailEvent } from './email-events';
 import { Outbox, type OutboxRow, type OutboxStatus } from './outbox';
 import { emailAllowed, keepsContent, sendRow, smsConfigured, type SendConfig } from './senders';
 import { migrate, type Sql } from './sql';
@@ -37,6 +38,8 @@ export interface StoreConfig {
   send: SendConfig;
   /** Live-site settings that are missing or still a PASTE- placeholder (see `setupProblems`). */
   setupProblems?: string[];
+  /** BREVO_WEBHOOK_SECRET is set, so Brevo can report bounces. */
+  bounceWebhook?: boolean;
 }
 
 export interface OutboxView {
@@ -69,6 +72,9 @@ export interface AdminSnapshot {
   logCounts: Record<LogView, number>;
   outbox: OutboxView[];
   outboxCounts: Record<OutboxStatus, number>;
+  /** Emails Brevo reported as not delivered (webhook), newest first. */
+  bounces: EmailEvent[];
+  bounceWebhook: boolean;
   nextCode: string;
   warnings: string[];
   /** What each email placeholder becomes, per language, with sample details (the guide on /admin). */
@@ -120,6 +126,7 @@ export const redactContacts = (s: string) =>
 export class StoreCore {
   readonly repo: SqlRepo;
   readonly outbox: Outbox;
+  readonly emailEvents: EmailEvents;
   readonly deps: Deps;
 
   constructor(
@@ -130,6 +137,7 @@ export class StoreCore {
     migrate(sql);
     this.repo = new SqlRepo(sql);
     this.outbox = new Outbox(sql);
+    this.emailEvents = new EmailEvents(sql);
     const log = (event: string, detail: string) =>
       this.repo.log({ at: new Date(this.realNow()).toISOString(), level: 'warn', event, detail });
     this.deps = {
@@ -179,6 +187,7 @@ export class StoreCore {
   deleteAllLocalData(): void {
     if (!this.cfg.localTools) throw new Error('only for local testing');
     this.outbox.clear();
+    this.emailEvents.clear();
     this.repo.clearAll(['csrfKey']);
   }
 
@@ -193,6 +202,7 @@ export class StoreCore {
     const report = tick(this.deps);
     try {
       this.outbox.prune(this.realNow(), this.repo.getMeta('dataDeletedAt'));
+      this.emailEvents.prune(this.realNow(), this.repo.getMeta('dataDeletedAt'));
       this.repo.trimLog();
     } catch (e) {
       report.failedSteps.push('cleanup');
@@ -204,6 +214,28 @@ export class StoreCore {
       });
     }
     return report;
+  }
+
+  /**
+   * Bounces and other delivery problems Brevo reported (webhook). Each new one gets a warning in the log,
+   * without the address, tied to the donor's newest claim when there is one. Returns how many were new.
+   */
+  recordEmailEvents(events: EmailEvent[]): number {
+    const fresh = events.filter((e) => this.emailEvents.add([e], this.realNow()) > 0);
+    if (!fresh.length) return 0;
+    const claims = this.repo.listClaims();
+    for (const e of fresh) {
+      const email = e.email.toLowerCase();
+      const claim = claims.filter((c) => c.email && c.email.trim().toLowerCase() === email).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+      this.repo.log({
+        at: new Date(this.realNow()).toISOString(),
+        level: 'warn',
+        event: 'email_bounced',
+        ...(claim ? { claimId: claim.id } : {}),
+        detail: redactContacts(`${e.event} ${e.kind || '?'}${claim ? '' : ' (no claim with this address)'}: ${e.reason}`).slice(0, 200),
+      });
+    }
+    return fresh.length;
   }
 
   /** Sends due outbox rows one by one. Returns how many were sent. */
@@ -309,6 +341,8 @@ export class StoreCore {
       logCounts: { problems: counts.problems, changes: counts.events, all: counts.all },
       outbox: this.outbox.recent(100).map(toView),
       outboxCounts: this.outbox.counts(),
+      bounceWebhook: !!this.cfg.bounceWebhook,
+      bounces: this.emailEvents.recent(1000).map(({ email, event, kind, reason, at }) => ({ email, event, kind, reason, at })),
       nextCode: nextChildCode(children, settings.childCodePrefix),
       warnings: this.configWarnings(),
       placeholderExamples: this.placeholderExamples(settings),

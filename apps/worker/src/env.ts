@@ -28,6 +28,8 @@ export interface Env {
   EMAIL_FROM_NAME?: string;
   EMAIL_REPLY_TO?: string;
   EMAIL_ALLOWLIST?: string;
+  /** Secret in Brevo's webhook URL; turns on /api/brevo-events (bounces shown on /admin). At least 16 characters. */
+  BREVO_WEBHOOK_SECRET?: string;
   SMS_PROVIDER?: string;
   SMS_SENDER?: string;
 }

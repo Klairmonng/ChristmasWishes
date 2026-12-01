@@ -1,5 +1,6 @@
 import { handleAdmin, type AdminStore } from './admin/handler';
 import { CHILDREN_KEY, handleApi } from './api';
+import { BREVO_EVENTS_PATH, handleBrevoEvents, type EmailEventStore } from './brevo-events';
 import type { Env } from './env';
 import { defaultRuntime } from './runtime';
 import { storeStub, usesStore } from './store/config';
@@ -9,6 +10,8 @@ export { WishesStore } from './store/durable-object';
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    // Before the public API: Brevo calls from few addresses and must not hit the per-address rate limit.
+    if (url.pathname === BREVO_EVENTS_PATH) return handleBrevoEvents(request, env, () => storeStub(env) as unknown as EmailEventStore);
     if (url.pathname.startsWith('/api/')) return handleApi(request, env, defaultRuntime());
 
     // The admin page exists only with the Cloudflare backend; with the Sheet, the Sheet is the admin page.

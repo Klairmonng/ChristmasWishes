@@ -3,6 +3,7 @@ import type { Env } from '../env';
 import { applyAdminAction } from '../admin/actions';
 import { storeConfig } from './config';
 import { StoreCore, type SnapshotOptions } from './core';
+import type { EmailEvent } from './email-events';
 
 /**
  * All data lives in this one SQLite-backed Durable Object. It handles one call at a time and every rule
@@ -40,6 +41,11 @@ export class WishesStore extends DurableObject<Env> {
     const section = applyAdminAction(this.core, path, new URLSearchParams(form), identity);
     await this.deliver();
     return { ok: true as const, section };
+  }
+
+  /** Bounces from Brevo's webhook (see `handleBrevoEvents`). */
+  recordEmailEvents(events: EmailEvent[]) {
+    return this.core.recordEmailEvents(events);
   }
 
   emailPreview(kind: string, lang: string) {

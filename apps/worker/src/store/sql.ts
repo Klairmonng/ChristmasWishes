@@ -43,6 +43,16 @@ export const SCHEMA = [
      sent_at TEXT NOT NULL DEFAULT ''
    )`,
   `CREATE INDEX IF NOT EXISTS outbox_due ON outbox (status, next_at)`,
+  `CREATE TABLE IF NOT EXISTS email_bounces (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     received_at TEXT NOT NULL,
+     at TEXT NOT NULL,
+     email TEXT NOT NULL,
+     event TEXT NOT NULL,
+     kind TEXT NOT NULL DEFAULT '',
+     reason TEXT NOT NULL DEFAULT ''
+   )`,
+  `CREATE INDEX IF NOT EXISTS email_bounces_email ON email_bounces (email)`,
 ];
 
 export function migrate(sql: Sql): void {

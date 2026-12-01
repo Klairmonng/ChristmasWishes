@@ -145,6 +145,33 @@ In PowerShell, go to the project folder and run these commands one at a time.
 7. In Cloudflare, open your domain, then **SSL/TLS**, **Edge Certificates**, and turn on
    **Always Use HTTPS**.
 
+### Optional: see on the admin page which emails bounced
+
+Brevo accepts an email first and delivers it later. When the address does not exist or the mailbox is full,
+only Brevo knows. With this set up, Brevo tells the website, and the admin page shows **email not delivered**
+on those claims, a list under **Emails and SMS**, and a column `email_not_delivered` in the Claims CSV.
+
+1. Make a secret of letters and numbers only:
+   ```powershell
+   [guid]::NewGuid().ToString('N')
+   ```
+   Copy the result. It is a password: do not send it by email or chat.
+2. Store it. Paste it when asked and press Enter:
+   ```powershell
+   npx wrangler secret put BREVO_WEBHOOK_SECRET --env production
+   ```
+3. In Brevo, open **Transactional**, **Settings**, **Webhook**, and choose **Add a new webhook**. In newer
+   Brevo accounts it is under **Settings**, **Webhooks**, **Transactional**.
+4. As URL, type the following, with your secret in place of `SECRET` and your domain in place of `YOUR-DOMAIN`:
+   ```
+   https://brevo:SECRET@YOUR-DOMAIN/api/brevo-events
+   ```
+5. Tick **Hard bounce**, **Soft bounce**, **Blocked**, **Invalid email**, **Error** and **Complaint** (spam).
+   Leave the others unticked. Save.
+
+Brevo only reports emails sent after this is set up. For earlier ones, look in Brevo under **Transactional**,
+**Logs**. Bounces are removed from the website after 60 days, and on the data deletion date with the rest.
+
 ## Part 8: Set up the campaign on the admin page
 
 1. Open `https://YOUR-DOMAIN/admin` and log in with your email and the code Cloudflare sends you.
@@ -220,6 +247,11 @@ The data (children, offers, settings) stays in Cloudflare when you put a new ver
 - **No emails arrive:** read the notes at the top of the admin page and the **Emails and SMS** tab. If it
   says the Brevo key is missing, run Part 7, step 6 again. If emails show as failed, check in Brevo that the
   domain is verified (Part 4).
+- **An email shows as sent, but the donor never got it:** "sent" means Brevo accepted it. Look for the
+  address in Brevo under **Transactional**, **Logs**. To see bounces on the admin page, set up the webhook
+  in Part 7 ("see on the admin page which emails bounced").
+- **Bounces do not show on the admin page:** check that the webhook URL in Brevo has the same secret as
+  `BREVO_WEBHOOK_SECRET`, starts with `https://brevo:`, and that the secret has at least 16 characters.
 - **Emails fail with an error about an IP address:** Brevo blocks API keys used from addresses it does not
   know. The website runs on Cloudflare's servers, whose addresses change, so turn the blocking off: in Brevo,
   open **Security**, **Authorized IPs**, and deactivate the blocking of unknown IP addresses. Then choose

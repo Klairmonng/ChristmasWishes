@@ -32,7 +32,14 @@ const CLAIM_COLUMNS: (keyof Claim)[] = ['id', 'createdAt', 'childCode', 'status'
 
 export function claimsCsv(snap: AdminSnapshot): string {
   const names = new Map(snap.children.map((c) => [c.code, c.firstName]));
-  const head = [...CLAIM_COLUMNS.map((k) => k.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`)), 'child_first_name'];
-  const rows = snap.claims.map((c) => [...CLAIM_COLUMNS.map((k) => (typeof c[k] === 'boolean' ? (c[k] ? 'yes' : 'no') : c[k])), names.get(c.childCode)]);
+  // Delivery problems Brevo reported for the donor's address, e.g. "hard_bounce confirmed".
+  const bounces = new Map<string, string[]>();
+  for (const b of snap.bounces ?? []) bounces.set(b.email, [...(bounces.get(b.email) ?? []), `${b.event} ${b.kind}`.trim()]);
+  const head = [...CLAIM_COLUMNS.map((k) => k.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`)), 'child_first_name', 'email_not_delivered'];
+  const rows = snap.claims.map((c) => [
+    ...CLAIM_COLUMNS.map((k) => (typeof c[k] === 'boolean' ? (c[k] ? 'yes' : 'no') : c[k])),
+    names.get(c.childCode),
+    (c.email ? bounces.get(c.email.trim().toLowerCase()) : undefined)?.join('; '),
+  ]);
   return csv([head, ...rows]);
 }
