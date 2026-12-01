@@ -147,7 +147,7 @@ export const organizer = {
     phone: 'Телефон',
     email: 'Имейл',
     municipality: 'Община',
-    address: 'Адрес на дарителя',
+    address: 'Адрес за вземане',
     pickupWindow: 'Удобно време за връзка',
     notes: 'Бележка от дарителя',
   } as Record<FormField, string>,
