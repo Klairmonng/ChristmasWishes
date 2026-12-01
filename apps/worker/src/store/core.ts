@@ -277,7 +277,10 @@ export class StoreCore {
   }
 
   /** `exported`: the snapshot is for a CSV download of donor data, which goes into the audit log. */
-  async snapshot(identity: string, { exported, log }: SnapshotOptions = {}): Promise<AdminSnapshot> {
+  async snapshot(identity: string, opts: SnapshotOptions | SnapshotOptions['exported'] | null = {}): Promise<AdminSnapshot> {
+    // During a deploy the Worker and this object can run different versions for a moment, and an older Worker
+    // sends the CSV name as a plain string. Accept it, so every download still reaches the audit log.
+    const { exported, log } = typeof opts === 'string' ? { exported: opts, log: undefined } : (opts ?? {});
     if (exported === 'children' || exported === 'claims') {
       this.repo.log({ at: new Date(this.now()).toISOString(), level: 'info', event: 'data_exported', detail: `${exported}.csv (${identity})`.slice(0, 200) });
     }
