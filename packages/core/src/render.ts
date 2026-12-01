@@ -284,9 +284,44 @@ export function renderSms(kind: 'confirmed' | 'delivered', lang: Lang, childName
   return cat.sms[kind](code, code).replace(` (${code})`, '').slice(0, SMS_MAX);
 }
 
-export function renderOrganizerConfirmed(code: string) {
-  const text = organizer.confirmedBody(code);
-  return { subject: organizer.confirmedSubject(code), text, html: `<p>${esc(text)}</p>` };
+/**
+ * Organizer alert for a confirmed donation: the child's details so organizers don't have to open the Sheet.
+ * Never contains donor data (name, phone, email, address) — those stay in the Sheet.
+ */
+export function renderOrganizerConfirmed(
+  claim: Pick<Claim, 'childCode' | 'handoffMode'>,
+  child?: Child,
+  settings?: Pick<Settings, 'deadline'>,
+) {
+  const code = claim.childCode;
+  const L = organizer.confirmedLabels;
+  const rows: [string, string][] = [[L.code, code]];
+  if (child) {
+    rows.push([L.child, organizer.childLine(child.firstName, child.age)]);
+    const wish = localized(child.wish, 'bg');
+    if (wish) rows.push([L.wish, wish]);
+    rows.push([L.category, organizer.categories[child.category] ?? child.category]);
+  }
+  rows.push([L.handoff, organizer.handoffModes[claim.handoffMode] ?? claim.handoffMode]);
+  const deadline = settings?.deadline ? formatDate(settings.deadline, 'bg-BG') : '';
+  if (deadline) rows.push([L.deadline, deadline]);
+  if (child?.address?.trim()) rows.push([L.address, child.address.trim()]);
+  if (child?.internalNotes?.trim()) rows.push([L.notes, child.internalNotes.trim()]);
+
+  const intro = organizer.confirmedIntro(code);
+  const text = [intro, '', ...rows.map(([k, v]) => `${k}: ${v}`), '', organizer.confirmedFooter].join('\n');
+  const table = rows
+    .map(
+      ([k, v]) =>
+        `<tr><td style="padding:4px 12px 4px 0;color:#6B5D52;vertical-align:top;white-space:nowrap">${esc(k)}</td><td style="padding:4px 0;font-weight:600">${esc(v).replace(/\n/g, '<br>')}</td></tr>`,
+    )
+    .join('');
+  const html =
+    `<p>${esc(intro)}</p>` +
+    `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:8px 0 14px">${table}</table>` +
+    `<p style="color:#6B5D52">${esc(organizer.confirmedFooter)}</p>`;
+  const subject = organizer.confirmedSubject(code, child ? { name: child.firstName, age: child.age } : undefined);
+  return { subject, text, html };
 }
 
 export function renderOrganizerPending(code: string) {
