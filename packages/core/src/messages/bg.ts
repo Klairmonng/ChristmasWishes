@@ -1,3 +1,4 @@
+import type { FormField } from '../types';
 import type { Catalog, EmailData } from './types';
 import { asSentence } from './util';
 
@@ -122,8 +123,9 @@ export const bg: Catalog = {
 };
 
 /**
- * Organizer-facing messages (Bulgarian only). Only the "confirmed" alert carries donor contact details
- * (name, phone, email), so organizers can reach the donor; organizers delete these emails after the campaign.
+ * Organizer-facing messages (Bulgarian only). Only the "confirmed" alert carries donor data: the name plus the
+ * donor form fields switched on in Settings, so organizers can reach the donor; they delete these emails after
+ * the campaign.
  */
 export const organizer = {
   confirmedSubject: (code: string, child?: { name: string; age: number }) =>
@@ -139,10 +141,16 @@ export const organizer = {
     address: 'Адрес за доставка',
     notes: 'Вътрешни бележки',
     donor: 'Дарител',
+  },
+  /** Labels for the donor form fields (Settings → Donor form), in the organizer alert. */
+  donorFieldLabels: {
     phone: 'Телефон',
     email: 'Имейл',
+    municipality: 'Община',
+    address: 'Адрес на дарителя',
     pickupWindow: 'Удобно време за връзка',
-  },
+    notes: 'Бележка от дарителя',
+  } as Record<FormField, string>,
   pickupWindows: {
     weekday_evenings: 'Делнични вечери',
     weekend: 'Събота и неделя',

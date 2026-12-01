@@ -3,7 +3,8 @@ import { en } from './messages/en';
 import { mk } from './messages/mk';
 import type { Catalog, EmailContent, EmailData, EmailKind } from './messages/types';
 import { transliterate } from './normalize';
-import type { Child, Claim, EmailText, Lang, Settings } from './types';
+import { DEFAULT_FIELDS } from './settings';
+import { FORM_FIELDS, type Child, type Claim, type EmailText, type FormField, type Lang, type Settings } from './types';
 
 export const CATALOGS: Record<Lang, Catalog> = { bg, mk, en };
 export { organizer as ORGANIZER_MESSAGES };
@@ -285,15 +286,14 @@ export function renderSms(kind: 'confirmed' | 'delivered', lang: Lang, childName
 }
 
 /**
- * Organizer alert for a confirmed donation: the child's details and the donor's contact details (name, phone,
- * email, and for pickups the convenient time to call), so organizers can act without opening the Sheet.
- * The donor's home address, municipality and notes stay in the Sheet / admin page.
+ * Organizer alert for a confirmed donation: the child's details and the donor's details, so organizers can act
+ * without opening the admin page. Donor fields follow Settings → Donor form: a field switched off is never listed.
  */
 export function renderOrganizerConfirmed(
   claim: Pick<Claim, 'childCode' | 'handoffMode'> &
-    Partial<Pick<Claim, 'donorName' | 'phone' | 'email' | 'pickupWindow'>>,
+    Partial<Pick<Claim, 'donorName' | 'phone' | 'email' | 'municipality' | 'address' | 'pickupWindow' | 'donorNotes'>>,
   child?: Child,
-  settings?: Partial<Pick<Settings, 'deadline' | 'dataDeletionDate'>>,
+  settings?: Partial<Pick<Settings, 'deadline' | 'dataDeletionDate' | 'fields'>>,
 ) {
   const code = claim.childCode;
   const L = organizer.confirmedLabels;
@@ -309,18 +309,21 @@ export function renderOrganizerConfirmed(
   if (deadline) rows.push([L.deadline, deadline]);
   if (child?.address?.trim()) rows.push([L.address, child.address.trim()]);
   if (child?.internalNotes?.trim()) rows.push([L.notes, child.internalNotes.trim()]);
-  const donor: [string, string | undefined][] = [
-    [L.donor, claim.donorName],
-    [L.phone, claim.phone],
-    [L.email, claim.email],
-    [
-      L.pickupWindow,
-      claim.handoffMode === 'pickup' && claim.pickupWindow
-        ? (organizer.pickupWindows[claim.pickupWindow] ?? claim.pickupWindow)
-        : '',
-    ],
-  ];
-  for (const [k, v] of donor) if (v?.trim()) rows.push([k, v.trim()]);
+  // Donor: the name, then every form field switched on in Settings → Donor form, in form order.
+  if (claim.donorName?.trim()) rows.push([L.donor, claim.donorName.trim()]);
+  const fields = settings?.fields ?? DEFAULT_FIELDS;
+  const donorValue: Record<FormField, string | undefined> = {
+    phone: claim.phone,
+    email: claim.email,
+    municipality: claim.municipality,
+    address: claim.address,
+    pickupWindow: claim.pickupWindow ? (organizer.pickupWindows[claim.pickupWindow] ?? claim.pickupWindow) : '',
+    notes: claim.donorNotes,
+  };
+  for (const f of FORM_FIELDS) {
+    const v = donorValue[f]?.trim();
+    if ((fields[f] ?? DEFAULT_FIELDS[f]) !== 'off' && v) rows.push([organizer.donorFieldLabels[f], v]);
+  }
 
   const intro = organizer.confirmedIntro(code);
   const footer = organizer.confirmedFooter(

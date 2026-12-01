@@ -119,20 +119,47 @@ describe('renderOrganizerConfirmed', () => {
     for (const out of [none.subject, none.html, none.text]) expect(out).not.toMatch(/undefined|NaN|\[object/);
   });
 
-  it("includes the donor's contact details, escaped, and the call window only for pickups", () => {
-    const donor = { donorName: 'Георги <i>', phone: '+359888123456', email: 'g@example.com', pickupWindow: 'weekday_evenings' };
-    const pickup = renderOrganizerConfirmed({ childCode: 'CW-007', handoffMode: 'pickup', ...donor }, child, {
+  const donor = {
+    donorName: 'Георги <i>',
+    phone: '+359888123456',
+    email: 'g@example.com',
+    municipality: 'Благоевград',
+    address: 'ул. Тодор Александров 1',
+    pickupWindow: 'weekday_evenings',
+    donorNotes: 'Звънете след 18 ч.',
+  };
+
+  it('lists every donor form field that is on, escaped, with the deletion reminder', () => {
+    const e = renderOrganizerConfirmed({ childCode: 'CW-007', handoffMode: 'pickup', ...donor }, child, {
       dataDeletionDate: '2027-01-31',
     });
-    for (const s of ['Дарител: Георги <i>', 'Телефон: +359888123456', 'Имейл: g@example.com', 'Удобно време за връзка: Делнични вечери', 'най-късно на 31 януари']) {
-      expect(pickup.text).toContain(s);
+    for (const s of [
+      'Дарител: Георги <i>',
+      'Телефон: +359888123456',
+      'Имейл: g@example.com',
+      'Община: Благоевград',
+      'Адрес на дарителя: ул. Тодор Александров 1',
+      'Удобно време за връзка: Делнични вечери',
+      'Бележка от дарителя: Звънете след 18 ч.',
+      'най-късно на 31 януари',
+    ]) {
+      expect(e.text).toContain(s);
     }
-    expect(pickup.html).toContain('Георги &lt;i&gt;');
-    expect(pickup.html).not.toContain('Георги <i>');
-    expect(pickup.subject).not.toContain('Георги');
+    expect(e.html).toContain('Георги &lt;i&gt;');
+    expect(e.html).not.toContain('Георги <i>');
+    expect(e.subject).not.toContain('Георги');
+  });
 
-    const courier = renderOrganizerConfirmed({ childCode: 'CW-007', handoffMode: 'courier', ...donor }, child);
-    expect(courier.text).toContain('Телефон: +359888123456');
-    expect(courier.text).not.toContain('Удобно време');
+  it('leaves out donor fields switched off in Settings, even if old claims still hold them', () => {
+    const e = renderOrganizerConfirmed({ childCode: 'CW-007', handoffMode: 'pickup', ...donor }, child, {
+      fields: { phone: 'required', email: 'off', municipality: 'off', address: 'off', pickupWindow: 'optional', notes: 'off' },
+    });
+    expect(e.text).toContain('Дарител: Георги <i>');
+    expect(e.text).toContain('Телефон: +359888123456');
+    expect(e.text).toContain('Удобно време за връзка: Делнични вечери');
+    for (const s of ['g@example.com', 'Благоевград', 'Тодор Александров', 'Звънете']) {
+      expect(e.text).not.toContain(s);
+      expect(e.html).not.toContain(s);
+    }
   });
 });
