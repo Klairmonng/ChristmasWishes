@@ -24,6 +24,7 @@ import {
   type Settings,
 } from '@cw/core';
 import { LOG_LIMIT, LOG_VIEWS, type AdminSnapshot, type LogView } from '../store/core';
+import type { BounceEvent, EmailEvent } from '../store/email-events';
 
 export const esc = (v: unknown) =>
   String(v ?? '')
@@ -181,6 +182,8 @@ export interface AdminView {
   status?: ClaimStatus;
   /** Log tab: which lines. Left out means warnings and errors. */
   log?: LogView;
+  /** Claims tab: only claims whose donor email Brevo could not deliver (`?problem=bounced`). */
+  bounced?: boolean;
 }
 
 /** Reads the view from the query string. Only known values are kept; anything else falls back to the defaults. */
@@ -190,6 +193,7 @@ export function parseAdminView(q: URLSearchParams): AdminView {
   const log = q.get('log') as LogView;
   const view: AdminView = { tab: ADMIN_TABS.includes(tab) ? tab : 'claims' };
   if (view.tab === 'claims' && CLAIM_STATUSES.includes(status)) view.status = status;
+  if (view.tab === 'claims' && !view.status && q.get('problem') === 'bounced') view.bounced = true;
   if (view.tab === 'log' && LOG_VIEWS.includes(log) && log !== 'problems') view.log = log;
   return view;
 }
@@ -197,6 +201,7 @@ export function parseAdminView(q: URLSearchParams): AdminView {
 export function adminHref(view: AdminView): string {
   const q = new URLSearchParams({ tab: view.tab });
   if (view.tab === 'claims' && view.status) q.set('status', view.status);
+  if (view.tab === 'claims' && view.bounced && !view.status) q.set('problem', 'bounced');
   if (view.tab === 'log' && view.log && view.log !== 'problems') q.set('log', view.log);
   return `/admin?${q}`;
 }
@@ -217,6 +222,16 @@ const TAB_TITLES: Record<AdminTab, string> = {
   settings: 'Settings',
   emails: 'Email texts',
   tools: 'Job',
+};
+
+/** Brevo's webhook events, in words. */
+const BOUNCE_LABELS: Record<BounceEvent, string> = {
+  hard_bounce: 'hard bounce: the address does not exist',
+  soft_bounce: 'soft bounce: mailbox full or server busy, may still arrive',
+  blocked: 'blocked by Brevo (address bounced or complained before)',
+  invalid_email: 'invalid address',
+  spam: 'delivered, but marked as spam',
+  error: 'Brevo error, not sent',
 };
 
 const LOG_TITLES: Record<LogView, string> = {
@@ -244,6 +259,19 @@ export function renderAdminPage(snap: AdminSnapshot, view: AdminView = { tab: 'c
   const scrollTable = (head: string, rows: string, empty: string, cols: number) =>
     `<div class="scroll"><table><thead><tr>${head}</tr></thead><tbody>${rows || `<tr><td colspan="${cols}" class="muted">${empty}</td></tr>`}</tbody></table></div>`;
 
+  // Delivery problems Brevo reported, by address, matched to claims by the donor's email.
+  const bouncesByEmail = new Map<string, EmailEvent[]>();
+  for (const b of snap.bounces) bouncesByEmail.set(b.email, [...(bouncesByEmail.get(b.email) ?? []), b]);
+  const bouncesOf = (c: Claim) => (c.email ? (bouncesByEmail.get(c.email.trim().toLowerCase()) ?? []) : []);
+  const bounceNote = (c: Claim) => {
+    const list = bouncesOf(c);
+    if (!list.length) return '';
+    const lines = list.map((b) => `${esc(fmt(b.at))} · ${esc(b.kind || '?')} · ${esc(BOUNCE_LABELS[b.event] ?? b.event)}`).join('<br>');
+    return `<br><span class="pill failed">email not delivered</span><br><span class="warn">${lines}</span>`;
+  };
+  const donorCell = (c: Claim) => `<td>${esc(c.donorName)}<br>${esc(c.phone)}<br>${esc(c.email)}${bounceNote(c)}</td>`;
+  const bouncedClaims = claims.filter((c) => bouncesOf(c).length);
+
   // Sorted by child, then by date: for each child the first donor who offered comes first.
   const byChildThenDate = (a: Claim, b: Claim) => a.childCode.localeCompare(b.childCode) || a.createdAt.localeCompare(b.createdAt);
 
@@ -253,7 +281,7 @@ export function renderAdminPage(snap: AdminSnapshot, view: AdminView = { tab: 'c
       const own = claims.filter((c) => c.childCode === code).sort(byChildThenDate);
       own.forEach((c, i) => position.set(c.id, `#${i + 1} of ${own.length}`));
     }
-    const shown = claims.filter((c) => !view.status || c.status === view.status);
+    const shown = view.bounced ? bouncedClaims : claims.filter((c) => !view.status || c.status === view.status);
     // The filter rides along on the form, so saving a claim comes back to the same list.
     const action = (id: string) => `/admin/claims/${id}${view.status ? `?status=${view.status}` : ''}`;
     const rows = shown
@@ -273,7 +301,7 @@ export function renderAdminPage(snap: AdminSnapshot, view: AdminView = { tab: 'c
           'row',
         )}
 <span class="pill ${esc(c.status)}">${esc(c.status)}</span> <span class="muted">notified: ${esc(c.lastNotifiedStatus ?? '–')}</span></td>
-<td>${esc(c.donorName)}<br>${esc(c.phone)}<br>${esc(c.email)}</td>
+${donorCell(c)}
 <td>${esc(c.handoffMode)}<br>${esc(c.municipality)} ${esc(c.address)}<br><span class="muted">${esc(c.pickupWindow)}</span></td>
 <td>${esc(c.donorNotes)}${c.trackingNumber ? `<br><span class="muted">${esc(c.courier ?? '')} ${esc(c.trackingNumber)}</span>` : ''}</td>
 <td>${c.smsOptIn ? 'yes' : 'no'} · ${esc(c.lang)}</td>
@@ -283,11 +311,12 @@ export function renderAdminPage(snap: AdminSnapshot, view: AdminView = { tab: 'c
       )
       .join('');
     const filters = [
-      link(`All (${claims.length})`, { tab: 'claims' }, !view.status),
+      link(`All (${claims.length})`, { tab: 'claims' }, !view.status && !view.bounced),
       ...CLAIM_STATUSES.map((st) => link(`${esc(st)} (${claims.filter((c) => c.status === st).length})`, { tab: 'claims', status: st }, view.status === st)),
+      ...(bouncedClaims.length ? [link(`email not delivered (${bouncedClaims.length})`, { tab: 'claims', bounced: true }, !!view.bounced)] : []),
     ].join('');
     const empty = claims.length ? 'No claims with this status.' : 'No claims yet.';
-    return `<section id="claims"><h2>Claims (${view.status ? `${shown.length} ${esc(view.status)} of ` : ''}${claims.length})</h2>
+    return `<section id="claims"><h2>Claims (${view.status ? `${shown.length} ${esc(view.status)} of ` : view.bounced ? `${shown.length} with email not delivered, of ` : ''}${claims.length})</h2>
 <nav class="filters" aria-label="Filter claims by status">${filters}</nav>
 <p class="muted">Sorted by child, then by date.</p>
 ${scrollTable('<th>ID</th><th>Child</th><th>Status</th><th>Donor</th><th>Handoff</th><th>Notes</th><th>SMS · lang</th><th>Times</th><th>Links</th>', rows, empty, 9)}</section>`;
@@ -305,7 +334,7 @@ ${scrollTable('<th>ID</th><th>Child</th><th>Status</th><th>Donor</th><th>Handoff
             (c, i) => `<tr>
 <td>${i === 0 ? '<span class="first">#1 first</span>' : `#${i + 1}`}</td>
 <td>${esc(fmt(c.createdAt))}</td>
-<td>${esc(c.donorName)}<br>${esc(c.phone)}<br>${esc(c.email)}</td>
+${donorCell(c)}
 <td><span class="pill ${esc(c.status)}">${esc(WAITING_LABEL[c.status] ?? c.status)}</span></td>
 <td>${esc(c.handoffMode)} ${esc(c.municipality)} ${esc(c.address)}<br><span class="muted">${esc(c.donorNotes)}</span></td>
 <td><div class="row">${form(csrf, `/admin/claims/${c.id}/approve`, '<button>Approve</button>')}
@@ -380,7 +409,21 @@ ${form(
     return `<section id="outbox"><h2>Emails and SMS</h2>
 <div class="row spaced-bottom">${form(csrf, '/admin/tick', '<button>Run job now</button>')}<span class="muted">Waiting: ${counts.queued + counts.sending} · sent: ${counts.sent} · failed: ${counts.failed}.</span></div>
 <p class="muted">Newest first, the last 100 messages. Failed messages are tried again for about two hours. Sent messages keep only a shortened address and are removed after 30 days.</p>
-${scrollTable('<th>Time</th><th>Channel</th><th>To</th><th>Kind</th><th>Subject</th><th>Status</th><th></th>', rows, 'Nothing sent yet.', 7)}</section>`;
+${scrollTable('<th>Time</th><th>Channel</th><th>To</th><th>Kind</th><th>Subject</th><th>Status</th><th></th>', rows, 'Nothing sent yet.', 7)}
+${bouncesTable()}</section>`;
+  };
+
+  const bouncesTable = () => {
+    const rows = snap.bounces
+      .map((b) => {
+        const own = claims.filter((c) => c.email && c.email.trim().toLowerCase() === b.email);
+        const claimList = own.map((c) => `${esc(c.id)} · ${esc(c.childCode)} · ${esc(c.status)}${c.phone ? ` · ${esc(c.phone)}` : ''}`).join('<br>');
+        return `<tr><td class="muted nowrap">${esc(fmt(b.at))}</td><td>${esc(b.email)}</td><td>${esc(b.kind)}</td><td>${esc(BOUNCE_LABELS[b.event] ?? b.event)}${b.reason ? `<br><span class="muted">${esc(b.reason)}</span>` : ''}</td><td>${claimList || '<span class="muted">no claim with this address</span>'}</td></tr>`;
+      })
+      .join('');
+    return `<h3>Not delivered (reported by Brevo)</h3>
+<p class="muted">Brevo accepted these emails but could not deliver them. The donor did not get the email: call or text them, or fix the address if it has a typo. Claims with such an address show "email not delivered" on the Claims tab. ${snap.bounces.length || snap.bounceWebhook ? '' : "Nothing shows here until Brevo's webhook is set up (see docs/website.md, BREVO_WEBHOOK_SECRET)."}</p>
+${scrollTable('<th>Time</th><th>Address</th><th>Email</th><th>What happened</th><th>Claims</th>', rows, 'None reported.', 5)}`;
   };
 
   const logSection = () => {

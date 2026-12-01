@@ -11,6 +11,7 @@ export function storeConfig(env: Env): StoreConfig {
     siteUrl: (env.SITE_URL ?? '').trim().replace(/\/+$/, ''),
     localTools: local,
     setupProblems: setupProblems(env),
+    bounceWebhook: (env.BREVO_WEBHOOK_SECRET ?? '').trim().length >= 16,
     send: {
       emailProvider: (env.EMAIL_PROVIDER ?? (local ? 'log' : '')).trim().toLowerCase(),
       brevoApiKey: (env.BREVO_API_KEY ?? '').trim(),
