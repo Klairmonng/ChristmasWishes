@@ -121,7 +121,10 @@ export const bg: Catalog = {
   },
 };
 
-/** Organizer-facing messages (Bulgarian only, never contain donor data). */
+/**
+ * Organizer-facing messages (Bulgarian only). Only the "confirmed" alert carries donor contact details
+ * (name, phone, email), so organizers can reach the donor; organizers delete these emails after the campaign.
+ */
 export const organizer = {
   confirmedSubject: (code: string, child?: { name: string; age: number }) =>
     child ? `Ново потвърдено дарение: ${code} – ${child.name}, ${child.age} г.` : `Ново потвърдено дарение: ${code}`,
@@ -135,7 +138,16 @@ export const organizer = {
     deadline: 'Краен срок',
     address: 'Адрес за доставка',
     notes: 'Вътрешни бележки',
+    donor: 'Дарител',
+    phone: 'Телефон',
+    email: 'Имейл',
+    pickupWindow: 'Удобно време за връзка',
   },
+  pickupWindows: {
+    weekday_evenings: 'Делнични вечери',
+    weekend: 'Събота и неделя',
+    any: 'По всяко време',
+  } as Record<string, string>,
   childLine: (name: string, age: number) => `${name}, ${age} г.`,
   categories: {
     toy: 'Играчка',
@@ -150,7 +162,9 @@ export const organizer = {
     dropoff: 'Дарителят ще го донесе на мястото за събиране',
     courier: 'Дарителят ще го изпрати с куриер',
   } as Record<string, string>,
-  confirmedFooter: 'Данните за връзка с дарителя са в таблицата (раздел Claims).',
+  confirmedFooter: (deletionDate: string) =>
+    'Имейлът съдържа лични данни на дарителя. Използвайте ги само за това дарение и изтрийте имейла след края на кампанията' +
+    (deletionDate ? `, най-късно на ${deletionDate}.` : '.'),
   pendingSubject: (code: string) => `Ново предложение за ${code} чака одобрение`,
   pendingBody: (code: string) =>
     `Някой предложи подарък за ${code}. Одобрете го в таблицата: сменете статуса на confirmed. Предложенията са подредени по дата.`,
