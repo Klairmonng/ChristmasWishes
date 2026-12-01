@@ -224,9 +224,14 @@ The data (children, offers, settings) stays in Cloudflare when you put a new ver
   know. The website runs on Cloudflare's servers, whose addresses change, so turn the blocking off: in Brevo,
   open **Security**, **Authorized IPs**, and deactivate the blocking of unknown IP addresses. Then choose
   **Send again** on the failed emails on the admin page.
-- **Emails fail with "account not yet activated" or similar:** new Brevo accounts sometimes have to be
-  approved before they can send. Fill in the company profile in Brevo and, if it still fails, write to Brevo
-  support.
+- **Emails fail with `403`:** Brevo refuses to send. First check Brevo's setting for transactional emails: if
+  it is set to **None**, set it to **All**. Otherwise, new Brevo accounts sometimes have to be approved before
+  they can send: fill in the company profile in Brevo and, if it still fails, write to Brevo support. Then
+  choose **Send again** on the failed emails on the admin page.
+- **Organizers get no email:** organizers only get one when an offer waits for approval (after the donor
+  presses the link in their email) or when a gift is confirmed without approval. Check that **Alert email** is
+  filled in under Settings. Use the Gmail address itself there, not a forwarded address at your domain: Gmail
+  may hide an email that seems to come from one of its own "Send mail as" addresses.
 - **Emails land in spam:** Brevo has not verified the domain yet, or a DNS record from Part 4 is missing.
 - **The admin page says "Forbidden":** see "Problems" in
   [Admin page: only for the organizers](admin-access.md#problems).
