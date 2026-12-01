@@ -1,14 +1,14 @@
 import type { Env } from '../env';
 import { listFromVar } from '../store/senders';
-import type { AdminSnapshot } from '../store/core';
+import type { AdminSnapshot, SnapshotOptions } from '../store/core';
 import { adminAllowlist, verifyAccess } from './access';
 import { claimsCsv, childrenCsv } from './csv';
-import { ADMIN_CSS, renderAdminPage } from './page';
+import { ADMIN_CSS, adminRedirect, parseAdminView, renderAdminPage } from './page';
 
 /** What the admin handler needs from the store (the Durable Object stub, or a fake in tests). */
 export interface AdminStore {
-  /** `exported`: the snapshot is for a CSV download, which is written to the audit log. */
-  adminSnapshot(identity: string, exported?: 'children' | 'claims'): Promise<AdminSnapshot>;
+  /** `exported`: the snapshot is for a CSV download, which is written to the audit log. `log`: the Log tab's lines. */
+  adminSnapshot(identity: string, opts?: SnapshotOptions): Promise<AdminSnapshot>;
   adminAction(identity: string, csrf: string, path: string, form: [string, string][]): Promise<{ ok: boolean; section?: string; error?: string }>;
   emailPreview(kind: string, lang: string): Promise<string | null>;
   outboxContent(id: number): Promise<{ html: string; text: string } | null>;
@@ -111,11 +111,16 @@ export async function handleAdmin(req: Request, env: Env, deps: AdminDeps): Prom
 
   try {
     if (req.method === 'GET') {
-      if (path === '/admin') return respond(200, renderAdminPage(await store.adminSnapshot(who.identity)), 'text/html; charset=utf-8', { 'Content-Security-Policy': PAGE_CSP });
+      if (path === '/admin') {
+        // One tab at a time (?tab=); only known values from the query string are used.
+        const view = parseAdminView(url.searchParams);
+        const snap = await store.adminSnapshot(who.identity, view.tab === 'log' ? { log: view.log ?? 'problems' } : {});
+        return respond(200, renderAdminPage(snap, view), 'text/html; charset=utf-8', { 'Content-Security-Policy': PAGE_CSP });
+      }
       if (path === '/admin/admin.css') return respond(200, ADMIN_CSS, 'text/css; charset=utf-8');
       const exp = path.match(/^\/admin\/export\/(children|claims)\.csv$/);
       if (exp) {
-        const snap = await store.adminSnapshot(who.identity, exp[1] as 'children' | 'claims');
+        const snap = await store.adminSnapshot(who.identity, { exported: exp[1] as 'children' | 'claims' });
         const day = snap.now.slice(0, 10);
         return respond(200, exp[1] === 'children' ? childrenCsv(snap) : claimsCsv(snap), 'text/csv; charset=utf-8', {
           'Content-Disposition': `attachment; filename="${exp[1]}-${day}.csv"`,
@@ -149,7 +154,8 @@ export async function handleAdmin(req: Request, env: Env, deps: AdminDeps): Prom
       const result = await store.adminAction(who.identity, csrf, path, [...form.entries()]);
       if (!result.ok) return text(403, 'Forbidden: the page is out of date. Reload it and try again.');
       await deps.onChange();
-      return respond(303, '', 'text/plain; charset=utf-8', { Location: `/admin#${result.section ?? 'tools'}` });
+      // Back to the form's tab. A claim form carries the claims filter (?status=) in its action, so it is kept.
+      return respond(303, '', 'text/plain; charset=utf-8', { Location: adminRedirect(result.section ?? 'tools', url.searchParams) });
     }
     return text(405, 'Method not allowed.');
   } catch (e) {

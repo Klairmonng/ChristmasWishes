@@ -63,9 +63,10 @@ export interface AdminSnapshot {
   settings: Settings;
   children: Child[];
   claims: Claim[];
+  /** The log lines asked for with `SnapshotOptions.log`, newest first, at most `LOG_LIMIT`. */
   log: LogEntry[];
-  /** Recent organizer changes and downloads, newest first. */
-  audit: LogEntry[];
+  /** All log lines kept, warnings and errors, and organizer changes and downloads (`AUDIT_EVENTS`). */
+  logCounts: Record<LogView, number>;
   outbox: OutboxView[];
   outboxCounts: Record<OutboxStatus, number>;
   nextCode: string;
@@ -78,7 +79,7 @@ const DAY = 86_400_000;
 const hex = (bytes: ArrayBuffer | Uint8Array) =>
   [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
 
-/** Log events written by organizer actions on /admin (see `applyAdminAction`), shown as "Recent changes". */
+/** Log events written by organizer actions on /admin (see `applyAdminAction`), shown as "Organizer changes" on the Log tab. */
 export const AUDIT_EVENTS = [
   'settings_changed',
   'child_added',
@@ -88,6 +89,22 @@ export const AUDIT_EVENTS = [
   'message_retry',
   'data_exported',
 ] as const;
+
+/**
+ * What the Log tab on /admin shows: warnings and errors, organizer changes and downloads, or every line.
+ * Organizer changes are info lines, so they are left out of "problems".
+ */
+export const LOG_VIEWS = ['problems', 'changes', 'all'] as const;
+export type LogView = (typeof LOG_VIEWS)[number];
+/** The most log lines the Log tab shows at once. */
+export const LOG_LIMIT = 300;
+
+export interface SnapshotOptions {
+  /** The snapshot is for a CSV download, which is written to the audit log. */
+  exported?: 'children' | 'claims';
+  /** Which log lines to include. None when left out: only the Log tab shows them. */
+  log?: LogView;
+}
 
 /**
  * Provider errors can repeat the recipient. The log outlives the data deletion date, so email
@@ -260,10 +277,13 @@ export class StoreCore {
   }
 
   /** `exported`: the snapshot is for a CSV download of donor data, which goes into the audit log. */
-  async snapshot(identity: string, exported?: 'children' | 'claims'): Promise<AdminSnapshot> {
+  async snapshot(identity: string, { exported, log }: SnapshotOptions = {}): Promise<AdminSnapshot> {
     if (exported === 'children' || exported === 'claims') {
       this.repo.log({ at: new Date(this.now()).toISOString(), level: 'info', event: 'data_exported', detail: `${exported}.csv (${identity})`.slice(0, 200) });
     }
+    // The value comes over RPC from the query string: anything unknown gets no lines.
+    const logView = LOG_VIEWS.includes(log as LogView) ? (log as LogView) : undefined;
+    const counts = this.repo.logCounts(AUDIT_EVENTS);
     const csrf = await this.csrfToken(identity);
     const settings = this.repo.getSettings();
     const children = this.repo.listChildren();
@@ -277,8 +297,13 @@ export class StoreCore {
       settings,
       children,
       claims: this.repo.listClaims(),
-      log: this.repo.recentLog(['warn', 'error'], 30),
-      audit: this.repo.recentEvents(AUDIT_EVENTS, 30),
+      log:
+        logView === 'changes'
+          ? this.repo.recentEvents(AUDIT_EVENTS, LOG_LIMIT)
+          : logView
+            ? this.repo.recentLog(logView === 'all' ? ['info', 'warn', 'error'] : ['warn', 'error'], LOG_LIMIT)
+            : [],
+      logCounts: { problems: counts.problems, changes: counts.events, all: counts.all },
       outbox: this.outbox.recent(100).map(toView),
       outboxCounts: this.outbox.counts(),
       nextCode: nextChildCode(children, settings.childCodePrefix),

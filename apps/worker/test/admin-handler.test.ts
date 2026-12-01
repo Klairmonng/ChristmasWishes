@@ -109,6 +109,31 @@ describe('live site: Cloudflare Access', () => {
     expect(res.headers.get('Referrer-Policy')).toBe('same-origin');
   });
 
+  it('opens one tab at a time, chosen with ?tab=, with the same security headers', async () => {
+    const { run, core } = setup();
+    core.repo.log({ at: new Date().toISOString(), level: 'error', event: 'send_broke', detail: '<img src=x>' });
+    core.repo.log({ at: new Date().toISOString(), level: 'info', event: 'quiet_line' });
+    const jwt = await token('org@example.org');
+    const get = (query: string) => run(new Request(`${SITE}/admin${query}`, { headers: { 'Cf-Access-Jwt-Assertion': jwt } }), prodEnv());
+
+    const log = await get('?tab=log');
+    expect(log.status).toBe(200);
+    expect(log.headers.get('Content-Security-Policy')).toContain("default-src 'none'");
+    const logHtml = await log.text();
+    expect(logHtml).toContain('<section id="log"');
+    expect(logHtml).not.toContain('<section id="claims"');
+    expect(logHtml).toContain('send_broke');
+    expect(logHtml).toContain('&lt;img src=x&gt;');
+    expect(logHtml).not.toContain('quiet_line');
+    expect(logHtml).toContain('href="/cdn-cgi/access/logout"');
+    expect(await (await get('?tab=log&log=all')).text()).toContain('quiet_line');
+
+    // Unknown values fall back to the claims tab, and nothing from the query string is echoed.
+    const odd = await (await get('?tab=%22%3E%3Cscript%3Ealert(1)%3C%2Fscript%3E&status=%3Cb%3E')).text();
+    expect(odd).toContain('<section id="claims"');
+    expect(odd).not.toMatch(/<script|alert\(1\)|&lt;b&gt;/);
+  });
+
   it('refuses without a token, without ADMIN_EMAILS, and for people not listed', async () => {
     const { run } = setup();
     const get = async (email: string | null, env: Env) =>
@@ -156,13 +181,25 @@ describe('form posts', () => {
     return { ...s, csrf, post, status };
   }
 
-  it('applies a valid form and goes back to its section', async () => {
+  it('applies a valid form and goes back to its tab', async () => {
     const { post, csrf, status, changes } = await ready();
     const res = await post(`csrf=${csrf}`);
     expect(res.status).toBe(303);
-    expect(res.headers.get('Location')).toBe('/admin#queue');
+    expect(res.headers.get('Location')).toBe('/admin?tab=queue');
     expect(status()).toBe('confirmed');
     expect(changes()).toBe(1);
+  });
+
+  it('saving a claim keeps the status filter it was sent from', async () => {
+    const { post, csrf, status, core } = await ready();
+    const id = core.repo.listClaims()[0]!.id;
+    const res = await post(`csrf=${csrf}&status=confirmed`, {}, `/admin/claims/${id}?status=pending`);
+    expect(res.status).toBe(303);
+    expect(res.headers.get('Location')).toBe('/admin?tab=claims&status=pending');
+    expect(status()).toBe('confirmed');
+    // Only known values go into the redirect.
+    const odd = await post(`csrf=${csrf}`, {}, `/admin/claims/${id}?status=%2F%2Fevil.example&tab=log&next=https://evil.example`);
+    expect(odd.headers.get('Location')).toBe('/admin?tab=claims');
   });
 
   it('accepts Sec-Fetch-Site same-origin when the browser sends no Origin', async () => {

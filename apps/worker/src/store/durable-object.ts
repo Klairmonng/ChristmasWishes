@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { Env } from '../env';
 import { applyAdminAction } from '../admin/actions';
 import { storeConfig } from './config';
-import { StoreCore } from './core';
+import { StoreCore, type SnapshotOptions } from './core';
 
 /**
  * All data lives in this one SQLite-backed Durable Object. It handles one call at a time and every rule
@@ -30,8 +30,8 @@ export class WishesStore extends DurableObject<Env> {
     return report;
   }
 
-  adminSnapshot(identity: string, exported?: 'children' | 'claims') {
-    return this.core.snapshot(identity, exported);
+  adminSnapshot(identity: string, opts?: SnapshotOptions) {
+    return this.core.snapshot(identity, opts);
   }
 
   /** An organizer's form on /admin. Emails it causes go out before the page reloads. */

@@ -217,7 +217,7 @@ The data (children, offers, settings) stays in Cloudflare when you put a new ver
 - **Part 7, step 4 fails because a DNS record already exists:** in Cloudflare, open your domain, **DNS**,
   **Records**, delete the record named like `YOUR-DOMAIN`, and run step 4 again.
 - **Offers fail with "The security check failed":** see "When the security check fails" below.
-- **No emails arrive:** read the notes at the top of the admin page and the **Emails and SMS** section. If it
+- **No emails arrive:** read the notes at the top of the admin page and the **Emails and SMS** tab. If it
   says the Brevo key is missing, run Part 7, step 6 again. If emails show as failed, check in Brevo that the
   domain is verified (Part 4).
 - **Emails fail with an error about an IP address:** Brevo blocks API keys used from addresses it does not

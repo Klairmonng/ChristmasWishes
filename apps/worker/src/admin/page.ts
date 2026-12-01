@@ -23,7 +23,7 @@ import {
   type PlaceholderKey,
   type Settings,
 } from '@cw/core';
-import type { AdminSnapshot } from '../store/core';
+import { LOG_LIMIT, LOG_VIEWS, type AdminSnapshot, type LogView } from '../store/core';
 
 export const esc = (v: unknown) =>
   String(v ?? '')
@@ -171,53 +171,107 @@ ${FORM_FIELDS.map((f) => `<label>${FIELD_LABELS[f]}<select name="field_${f}">${F
 const pageLink = (site: string, lang: Lang, page: string, token: string) =>
   `${esc(site)}${lang === 'bg' ? '' : '/' + esc(lang)}/${page}/#${esc(token)}`;
 
-export function renderAdminPage(snap: AdminSnapshot): string {
+/** The admin page is split into tabs, one area each, chosen with `?tab=`. Tabs are plain links: the CSP allows no script. */
+export const ADMIN_TABS = ['claims', 'queue', 'children', 'outbox', 'log', 'settings', 'emails', 'tools'] as const;
+export type AdminTab = (typeof ADMIN_TABS)[number];
+
+export interface AdminView {
+  tab: AdminTab;
+  /** Claims tab: only claims with this status. */
+  status?: ClaimStatus;
+  /** Log tab: which lines. Left out means warnings and errors. */
+  log?: LogView;
+}
+
+/** Reads the view from the query string. Only known values are kept; anything else falls back to the defaults. */
+export function parseAdminView(q: URLSearchParams): AdminView {
+  const tab = q.get('tab') as AdminTab;
+  const status = q.get('status') as ClaimStatus;
+  const log = q.get('log') as LogView;
+  const view: AdminView = { tab: ADMIN_TABS.includes(tab) ? tab : 'claims' };
+  if (view.tab === 'claims' && CLAIM_STATUSES.includes(status)) view.status = status;
+  if (view.tab === 'log' && LOG_VIEWS.includes(log) && log !== 'problems') view.log = log;
+  return view;
+}
+
+export function adminHref(view: AdminView): string {
+  const q = new URLSearchParams({ tab: view.tab });
+  if (view.tab === 'claims' && view.status) q.set('status', view.status);
+  if (view.tab === 'log' && view.log && view.log !== 'problems') q.set('log', view.log);
+  return `/admin?${q}`;
+}
+
+/** Where to go after a form POST: the tab the form belongs to, keeping the claims filter it was sent from. */
+export function adminRedirect(section: string, query: URLSearchParams): string {
+  const q = new URLSearchParams(query);
+  q.set('tab', section);
+  return adminHref(parseAdminView(q));
+}
+
+const TAB_TITLES: Record<AdminTab, string> = {
+  claims: 'Claims',
+  queue: 'Waiting offers',
+  children: 'Children',
+  outbox: 'Emails and SMS',
+  log: 'Log',
+  settings: 'Settings',
+  emails: 'Email texts',
+  tools: 'Job',
+};
+
+const LOG_TITLES: Record<LogView, string> = {
+  problems: 'Warnings and errors',
+  changes: 'Organizer changes',
+  all: 'Everything',
+};
+
+const LOG_HINTS: Record<LogView, string> = {
+  problems: 'Problems with sending messages and with the job.',
+  changes: 'Changes and CSV downloads on this page, with who made them. If you see one nobody remembers, tell the other organizers.',
+  all: 'Every line, including offers, emails sent and organizer changes.',
+};
+
+export function renderAdminPage(snap: AdminSnapshot, view: AdminView = { tab: 'claims' }): string {
   const { settings: s, claims, children, csrf } = snap;
+  const waitingCount = claims.filter(isWaiting).length;
+  const counts = snap.outboxCounts;
+  const logView: LogView = view.log ?? 'problems';
+  const tabTitle = TAB_TITLES[view.tab];
+
+  const link = (label: string, target: AdminView, current: boolean) =>
+    `<a href="${esc(adminHref(target))}"${current ? ' aria-current="page"' : ''}>${label}</a>`;
+  /** A list in a fixed-height box that scrolls on its own, with the header row kept in view. */
+  const scrollTable = (head: string, rows: string, empty: string, cols: number) =>
+    `<div class="scroll"><table><thead><tr>${head}</tr></thead><tbody>${rows || `<tr><td colspan="${cols}" class="muted">${empty}</td></tr>`}</tbody></table></div>`;
+
+  // Sorted by child, then by date: for each child the first donor who offered comes first.
   const byChildThenDate = (a: Claim, b: Claim) => a.childCode.localeCompare(b.childCode) || a.createdAt.localeCompare(b.createdAt);
-  const position = new Map<string, string>();
-  for (const code of new Set(claims.map((c) => c.childCode))) {
-    const own = claims.filter((c) => c.childCode === code).sort(byChildThenDate);
-    own.forEach((c, i) => position.set(c.id, `#${i + 1} of ${own.length}`));
-  }
 
-  const waitingCodes = [...new Set(claims.filter(isWaiting).map((c) => c.childCode))].sort();
-  const queueRows = waitingCodes
-    .map((code) => {
-      const child = children.find((c) => c.code === code);
-      const offers = waitingFor(claims, code);
-      const head = `<tr class="group"><th colspan="6">${esc(code)} · ${esc(child?.firstName ?? '?')} · ${esc(child?.wish.bg ?? '')} <span class="muted">(${offers.length} ${offers.length === 1 ? 'offer' : 'offers'})</span></th></tr>`;
-      const rows = offers
-        .map(
-          (c, i) => `<tr>
-<td>${i === 0 ? '<span class="first">#1 first</span>' : `#${i + 1}`}</td>
-<td>${esc(fmt(c.createdAt))}</td>
-<td>${esc(c.donorName)}<br>${esc(c.phone)}<br>${esc(c.email)}</td>
-<td><span class="pill ${esc(c.status)}">${esc(WAITING_LABEL[c.status] ?? c.status)}</span></td>
-<td>${esc(c.handoffMode)} ${esc(c.municipality)} ${esc(c.address)}<br><span class="muted">${esc(c.donorNotes)}</span></td>
-<td><div class="row">${form(csrf, `/admin/claims/${c.id}/approve`, '<button>Approve</button>')}
-${form(csrf, `/admin/claims/${c.id}/decline`, '<button class="secondary">Decline</button>')}</div></td></tr>`,
-        )
-        .join('');
-      return head + rows;
-    })
-    .join('');
-
-  const claimRows = claims
-    .slice()
-    .sort(byChildThenDate)
-    .map(
-      (c) => `<tr>
+  const claimsSection = () => {
+    const position = new Map<string, string>();
+    for (const code of new Set(claims.map((c) => c.childCode))) {
+      const own = claims.filter((c) => c.childCode === code).sort(byChildThenDate);
+      own.forEach((c, i) => position.set(c.id, `#${i + 1} of ${own.length}`));
+    }
+    const shown = claims.filter((c) => !view.status || c.status === view.status);
+    // The filter rides along on the form, so saving a claim comes back to the same list.
+    const action = (id: string) => `/admin/claims/${id}${view.status ? `?status=${view.status}` : ''}`;
+    const rows = shown
+      .slice()
+      .sort(byChildThenDate)
+      .map(
+        (c) => `<tr>
 <td><b>${esc(c.id)}</b><br><span class="muted">${esc(fmt(c.createdAt))}</span></td>
 <td>${esc(c.childCode)}<br><span class="muted">${esc(position.get(c.id) ?? '')}</span></td>
 <td>${form(
-        csrf,
-        `/admin/claims/${c.id}`,
-        `<select name="status">${CLAIM_STATUSES.map((st) => `<option ${st === c.status ? 'selected' : ''}>${st}</option>`).join('')}</select>
+          csrf,
+          action(c.id),
+          `<select name="status">${CLAIM_STATUSES.map((st) => `<option ${st === c.status ? 'selected' : ''}>${st}</option>`).join('')}</select>
 <label><input type="checkbox" name="resendLinks"> resend links</label>
 <input type="text" name="organizerNotes" placeholder="organizer notes" value="${esc(c.organizerNotes ?? '')}" maxlength="500">
 <button>Save</button>`,
-        'row',
-      )}
+          'row',
+        )}
 <span class="pill ${esc(c.status)}">${esc(c.status)}</span> <span class="muted">notified: ${esc(c.lastNotifiedStatus ?? '–')}</span></td>
 <td>${esc(c.donorName)}<br>${esc(c.phone)}<br>${esc(c.email)}</td>
 <td>${esc(c.handoffMode)}<br>${esc(c.municipality)} ${esc(c.address)}<br><span class="muted">${esc(c.pickupWindow)}</span></td>
@@ -226,16 +280,54 @@ ${form(csrf, `/admin/claims/${c.id}/decline`, '<button class="secondary">Decline
 <td class="muted">${c.status === 'reserved' && c.expiresAt ? `link expires ${esc(fmt(c.expiresAt))}` : ''}${c.anonymizedAt ? '<br>anonymized' : ''}</td>
 <td>${c.statusToken ? `<a href="${pageLink(snap.siteUrl, c.lang, 'status', c.statusToken)}" target="_blank" rel="noopener noreferrer">status page</a>` : ''}</td>
 </tr>`,
-    )
-    .join('');
+      )
+      .join('');
+    const filters = [
+      link(`All (${claims.length})`, { tab: 'claims' }, !view.status),
+      ...CLAIM_STATUSES.map((st) => link(`${esc(st)} (${claims.filter((c) => c.status === st).length})`, { tab: 'claims', status: st }, view.status === st)),
+    ].join('');
+    const empty = claims.length ? 'No claims with this status.' : 'No claims yet.';
+    return `<section id="claims"><h2>Claims (${view.status ? `${shown.length} ${esc(view.status)} of ` : ''}${claims.length})</h2>
+<nav class="filters" aria-label="Filter claims by status">${filters}</nav>
+<p class="muted">Sorted by child, then by date.</p>
+${scrollTable('<th>ID</th><th>Child</th><th>Status</th><th>Donor</th><th>Handoff</th><th>Notes</th><th>SMS · lang</th><th>Times</th><th>Links</th>', rows, empty, 9)}</section>`;
+  };
 
-  const childRows = children
-    .map((c) => {
-      const waiting = waitingFor(claims, c.code).length;
-      return `<tr><td>${form(
-        csrf,
-        `/admin/children/${c.code}`,
-        `<b>${esc(c.code)}</b>
+  const queueSection = () => {
+    const waitingCodes = [...new Set(claims.filter(isWaiting).map((c) => c.childCode))].sort();
+    const rows = waitingCodes
+      .map((code) => {
+        const child = children.find((c) => c.code === code);
+        const offers = waitingFor(claims, code);
+        const head = `<tr class="group"><th colspan="6">${esc(code)} · ${esc(child?.firstName ?? '?')} · ${esc(child?.wish.bg ?? '')} <span class="muted">(${offers.length} ${offers.length === 1 ? 'offer' : 'offers'})</span></th></tr>`;
+        const offerRows = offers
+          .map(
+            (c, i) => `<tr>
+<td>${i === 0 ? '<span class="first">#1 first</span>' : `#${i + 1}`}</td>
+<td>${esc(fmt(c.createdAt))}</td>
+<td>${esc(c.donorName)}<br>${esc(c.phone)}<br>${esc(c.email)}</td>
+<td><span class="pill ${esc(c.status)}">${esc(WAITING_LABEL[c.status] ?? c.status)}</span></td>
+<td>${esc(c.handoffMode)} ${esc(c.municipality)} ${esc(c.address)}<br><span class="muted">${esc(c.donorNotes)}</span></td>
+<td><div class="row">${form(csrf, `/admin/claims/${c.id}/approve`, '<button>Approve</button>')}
+${form(csrf, `/admin/claims/${c.id}/decline`, '<button class="secondary">Decline</button>')}</div></td></tr>`,
+          )
+          .join('');
+        return head + offerRows;
+      })
+      .join('');
+    return `<section id="queue"><h2>Waiting offers (${waitingCount})</h2>
+<p class="muted">Grouped by child, oldest first. Approving one offer declines the others for that child and emails those donors.</p>
+${scrollTable('<th>Order</th><th>Offered at</th><th>Donor</th><th>Status</th><th>Handoff · notes</th><th></th>', rows, 'No offers waiting.', 6)}</section>`;
+  };
+
+  const childrenSection = () => {
+    const rows = children
+      .map((c) => {
+        const waiting = waitingFor(claims, c.code).length;
+        return `<tr><td>${form(
+          csrf,
+          `/admin/children/${c.code}`,
+          `<b>${esc(c.code)}</b>
 <input type="text" name="firstName" value="${esc(c.firstName)}" size="10">
 <input type="text" name="firstNameLatin" value="${esc(c.firstNameLatin ?? '')}" placeholder="latin (optional)" size="10">
 <input type="number" name="age" value="${esc(c.age)}" min="0" max="18" class="w4">
@@ -248,60 +340,18 @@ ${form(csrf, `/admin/claims/${c.id}/decline`, '<button class="secondary">Decline
 <label><input type="checkbox" name="guardianConsent" ${c.guardianConsent ? 'checked' : ''}> consent</label>
 <span class="pill">${esc(childState(claims, c.code, s.organizerApproval))}</span>${waiting ? ` <span class="pill pending">${waiting} waiting</span>` : ''}
 <button class="secondary">Save</button>`,
-        'row',
-      )}</td></tr>`;
-    })
-    .join('');
-
-  const outboxRows = snap.outbox
-    .map(
-      (o) => `<tr><td class="muted">${esc(fmt(o.createdAt))}</td><td>${o.channel === 'sms' ? 'SMS' : 'email'}</td><td>${esc(o.recipient)}</td><td>${esc(o.kind)}</td>
-<td>${esc(o.subject)}</td>
-<td><span class="pill ${o.status === 'failed' ? 'failed' : o.status === 'sent' ? 'confirmed' : 'pending'}">${esc(o.status)}</span>${o.attempts ? ` <span class="muted">${o.attempts} tries</span>` : ''}${o.lastError ? `<br><span class="warn">${esc(o.lastError)}</span>` : ''}</td>
-<td>${o.status === 'failed' ? form(csrf, `/admin/outbox/${o.id}/retry`, '<button class="secondary">Send again</button>') : ''}${o.hasContent && snap.localTools ? `<a href="/admin/outbox/${o.id}" target="_blank" rel="noopener">view</a>` : ''}</td></tr>`,
-    )
-    .join('');
-
-  const offsetH = Math.round(snap.clockOffsetMs / 360_000) / 10;
-  const localTools = snap.localTools
-    ? `${form(csrf, '/admin/clock', '<input type="hidden" name="add" value="1"><button class="secondary">+1 hour</button>')}
-${form(csrf, '/admin/clock', '<input type="hidden" name="add" value="25"><button class="secondary">+25 hours</button>')}
-${form(csrf, '/admin/clock', '<input type="hidden" name="add" value="72"><button class="secondary">+3 days</button>')}
-${form(csrf, '/admin/clock', '<input type="hidden" name="reset" value="1"><button class="secondary">Reset clock</button>')}
-${form(csrf, '/admin/test-data', '<button class="secondary">Add test children</button>')}
-${form(csrf, '/admin/delete-all', '<label><input type="checkbox" name="confirm" required> yes, delete everything</label> <button class="danger">Delete all data on this computer</button>', 'row local-only')}`
-    : '';
-  const counts = snap.outboxCounts;
-  const warnings = snap.warnings.map((w) => `<p class="banner">${esc(w)}</p>`).join('');
-
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>Admin · Christmas Wishes</title><link rel="stylesheet" href="/admin/admin.css"></head><body>
-<header><h1>Christmas Wishes admin</h1>
-<a href="${esc(snap.siteUrl || '/')}" target="_blank" rel="noopener">Open the site</a>
-<a href="/admin/export/children.csv">Children CSV</a> <a href="/admin/export/claims.csv">Claims CSV</a>
-<span>Signed in as <b>${esc(snap.identity)}</b>${snap.identity === 'local' ? '' : ' <a href="/cdn-cgi/access/logout">Sign out</a>'}</span>
-<span>Time: <b>${esc(fmt(snap.now))}</b>${offsetH ? ` (+${offsetH} h, simulated)` : ''}</span></header>
-<main>${warnings}
-<section id="tools"><h2>Job</h2><div class="row">
-${form(csrf, '/admin/tick', '<button>Run job now</button>')}
-${localTools}
-</div><p class="muted">The job runs every few minutes on its own, and right after every change here. Emails go out right away.</p>
-${snap.localTools ? '<p class="muted">Test tools (only on this computer, never on the live site): a simulated clock, made-up test children, and a button that deletes all children, offers, settings and messages stored on this computer.</p>' : ''}</section>
-<section id="queue"><h2>Waiting offers (${claims.filter(isWaiting).length})</h2>
-<p class="muted">Grouped by child, oldest first. Approving one offer declines the others for that child and emails those donors.</p>
-<table><tr><th>Order</th><th>Offered at</th><th>Donor</th><th>Status</th><th>Handoff · notes</th><th></th></tr>${queueRows || '<tr><td colspan="6" class="muted">No offers waiting.</td></tr>'}</table></section>
-<section id="claims"><h2>Claims (${claims.length})</h2><p class="muted">Sorted by child, then by date.</p><table><tr><th>ID</th><th>Child</th><th>Status</th><th>Donor</th><th>Handoff</th><th>Notes</th><th>SMS · lang</th><th>Times</th><th>Links</th></tr>${claimRows || '<tr><td colspan="9" class="muted">No claims yet.</td></tr>'}</table></section>
-<section id="outbox"><h2>Emails and SMS</h2><p class="muted">Waiting: ${counts.queued + counts.sending} · sent: ${counts.sent} · failed: ${counts.failed}. Failed messages are tried again for about two hours. Sent messages keep only a shortened address and are removed after 30 days.</p>
-<table><tr><th>Time</th><th>Channel</th><th>To</th><th>Kind</th><th>Subject</th><th>Status</th><th></th></tr>${outboxRows || '<tr><td colspan="7" class="muted">Nothing sent yet.</td></tr>'}</table></section>
-<section id="log"><h2>Warnings and errors</h2>${snap.log.length ? `<pre>${esc(snap.log.map((e) => `${fmt(e.at)}  ${e.level}  ${e.event}  ${e.claimId ?? ''}  ${e.detail ?? ''}`).join('\n'))}</pre>` : '<p class="muted">None.</p>'}</section>
-<section id="audit"><h2>Recent changes</h2><p class="muted">Changes and CSV downloads on this page, with who made them. If you see one nobody remembers, tell the other organizers.</p>${snap.audit.length ? `<pre>${esc(snap.audit.map((e) => `${fmt(e.at)}  ${e.event}  ${e.claimId ?? ''}  ${e.detail ?? ''}`).join('\n'))}</pre>` : '<p class="muted">None yet.</p>'}</section>
-<section id="settings"><h2>Settings</h2>${settingsForm(s, csrf)}</section>
-<section id="emails"><h2>Email texts</h2>${emailTextsSection(s, csrf, snap.placeholderExamples)}</section>
-<section id="children"><h2>Children (${children.length})</h2>${children.length ? `<table>${childRows}</table>` : `<p class="muted">No children yet. Add the first one below.${snap.localTools ? ' To try things out, "Add test children" under Job loads 25 made-up children.' : ''}</p>`}
+          'row',
+        )}</td></tr>`;
+      })
+      .join('');
+    const list = children.length
+      ? `<div class="scroll"><table><tbody>${rows}</tbody></table></div>`
+      : `<p class="muted">No children yet. Add the first one below.${snap.localTools ? ` To try things out, "Add test children" on the <a href="${esc(adminHref({ tab: 'tools' }))}">Job tab</a> loads 25 made-up children.` : ''}</p>`;
+    return `<section id="children"><h2>Children (${children.length})</h2>${list}
 ${form(
-    csrf,
-    '/admin/children',
-    `<fieldset><legend>Add child</legend><div class="grid">
+  csrf,
+  '/admin/children',
+  `<fieldset><legend>Add child</legend><div class="grid">
 <label>Code<input type="text" name="code" placeholder="${esc(snap.nextCode)}" size="10"><span class="muted">Leave empty to use ${esc(snap.nextCode)}</span></label>
 <label>First name<input type="text" name="firstName" required></label>
 <label>First name in Latin (optional)<input type="text" name="firstNameLatin"></label>
@@ -314,8 +364,91 @@ ${form(
 <label><span><input type="checkbox" name="published" checked> published</span></label>
 <label><span><input type="checkbox" name="guardianConsent"> guardian consent received</span></label>
 </div><p><button class="secondary">Add child</button></p></fieldset>`,
-    'spaced',
-  )}</section>
+  'spaced',
+)}</section>`;
+  };
+
+  const outboxSection = () => {
+    const rows = snap.outbox
+      .map(
+        (o) => `<tr><td class="muted">${esc(fmt(o.createdAt))}</td><td>${o.channel === 'sms' ? 'SMS' : 'email'}</td><td>${esc(o.recipient)}</td><td>${esc(o.kind)}</td>
+<td>${esc(o.subject)}</td>
+<td><span class="pill ${o.status === 'failed' ? 'failed' : o.status === 'sent' ? 'confirmed' : 'pending'}">${esc(o.status)}</span>${o.attempts ? ` <span class="muted">${o.attempts} tries</span>` : ''}${o.lastError ? `<br><span class="warn">${esc(o.lastError)}</span>` : ''}</td>
+<td>${o.status === 'failed' ? form(csrf, `/admin/outbox/${o.id}/retry`, '<button class="secondary">Send again</button>') : ''}${o.hasContent && snap.localTools ? `<a href="/admin/outbox/${o.id}" target="_blank" rel="noopener">view</a>` : ''}</td></tr>`,
+      )
+      .join('');
+    return `<section id="outbox"><h2>Emails and SMS</h2>
+<div class="row spaced-bottom">${form(csrf, '/admin/tick', '<button>Run job now</button>')}<span class="muted">Waiting: ${counts.queued + counts.sending} · sent: ${counts.sent} · failed: ${counts.failed}.</span></div>
+<p class="muted">Newest first, the last 100 messages. Failed messages are tried again for about two hours. Sent messages keep only a shortened address and are removed after 30 days.</p>
+${scrollTable('<th>Time</th><th>Channel</th><th>To</th><th>Kind</th><th>Subject</th><th>Status</th><th></th>', rows, 'Nothing sent yet.', 7)}</section>`;
+  };
+
+  const logSection = () => {
+    const rows = snap.log
+      .map(
+        (e) =>
+          `<tr class="log-${esc(e.level)}"><td class="muted nowrap">${esc(fmt(e.at))}</td><td>${esc(e.level)}</td><td>${esc(e.event)}</td><td>${esc(e.claimId ?? '')}</td><td><pre>${esc(e.detail ?? '')}</pre></td></tr>`,
+      )
+      .join('');
+    const filters = LOG_VIEWS.map((v) => link(`${LOG_TITLES[v]} (${snap.logCounts[v]})`, { tab: 'log', log: v }, v === logView)).join('');
+    return `<section id="log"><h2>Log</h2>
+<nav class="filters" aria-label="Which log lines">${filters}</nav>
+<p class="muted">${esc(LOG_HINTS[logView])} Newest first, up to ${LOG_LIMIT} lines.</p>
+${scrollTable('<th>Time</th><th>Level</th><th>Event</th><th>Claim</th><th>Detail</th>', rows, logView === 'changes' ? 'None yet.' : 'None.', 5)}</section>`;
+  };
+
+  const settingsSection = () => `<section id="settings"><h2>Settings</h2>${settingsForm(s, csrf)}</section>`;
+
+  const emailsSection = () => `<section id="emails"><h2>Email texts</h2>${emailTextsSection(s, csrf, snap.placeholderExamples)}</section>`;
+
+  const toolsSection = () => {
+    const localTools = snap.localTools
+      ? `${form(csrf, '/admin/clock', '<input type="hidden" name="add" value="1"><button class="secondary">+1 hour</button>')}
+${form(csrf, '/admin/clock', '<input type="hidden" name="add" value="25"><button class="secondary">+25 hours</button>')}
+${form(csrf, '/admin/clock', '<input type="hidden" name="add" value="72"><button class="secondary">+3 days</button>')}
+${form(csrf, '/admin/clock', '<input type="hidden" name="reset" value="1"><button class="secondary">Reset clock</button>')}
+${form(csrf, '/admin/test-data', '<button class="secondary">Add test children</button>')}
+${form(csrf, '/admin/delete-all', '<label><input type="checkbox" name="confirm" required> yes, delete everything</label> <button class="danger">Delete all data on this computer</button>', 'row local-only')}`
+      : '';
+    return `<section id="tools"><h2>Job</h2><div class="row">
+${form(csrf, '/admin/tick', '<button>Run job now</button>')}
+${localTools}
+</div><p class="muted">The job runs every few minutes on its own, and right after every change here. Emails go out right away.</p>
+${snap.localTools ? '<p class="muted">Test tools (only on this computer, never on the live site): a simulated clock, made-up test children, and a button that deletes all children, offers, settings and messages stored on this computer.</p>' : ''}</section>`;
+  };
+
+  const sections: Record<AdminTab, () => string> = {
+    claims: claimsSection,
+    queue: queueSection,
+    children: childrenSection,
+    outbox: outboxSection,
+    log: logSection,
+    settings: settingsSection,
+    emails: emailsSection,
+    tools: toolsSection,
+  };
+
+  const badge: Partial<Record<AdminTab, string>> = {
+    claims: `<span class="count">${claims.length}</span>`,
+    queue: waitingCount ? `<span class="alert" title="offers waiting">${waitingCount}</span>` : '',
+    children: `<span class="count">${children.length}</span>`,
+    outbox: counts.failed ? `<span class="alert" title="messages that failed">${counts.failed}</span>` : '',
+    log: snap.logCounts.problems ? `<span class="alert" title="warnings and errors">${snap.logCounts.problems}</span>` : '',
+  };
+  const nav = ADMIN_TABS.map((t) => link(`${TAB_TITLES[t]}${badge[t] ? ` ${badge[t]}` : ''}`, { tab: t }, t === view.tab)).join('');
+  const offsetH = Math.round(snap.clockOffsetMs / 360_000) / 10;
+  const warnings = snap.warnings.map((w) => `<p class="banner">${esc(w)}</p>`).join('');
+
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>${esc(tabTitle)} · Admin · Christmas Wishes</title><link rel="stylesheet" href="/admin/admin.css"></head><body>
+<header><h1>Christmas Wishes admin</h1>
+<a href="${esc(snap.siteUrl || '/')}" target="_blank" rel="noopener">Open the site</a>
+<a href="/admin/export/children.csv">Children CSV</a> <a href="/admin/export/claims.csv">Claims CSV</a>
+<span>Signed in as <b>${esc(snap.identity)}</b>${snap.identity === 'local' ? '' : ' <a href="/cdn-cgi/access/logout">Sign out</a>'}</span>
+<span>Time: <b>${esc(fmt(snap.now))}</b>${offsetH ? ` (+${offsetH} h, simulated)` : ''}</span></header>
+<nav class="tabs" aria-label="Admin sections">${nav}</nav>
+<main>${warnings}
+${sections[view.tab]()}
 </main></body></html>`;
 }
 
@@ -323,11 +456,24 @@ export const ADMIN_CSS = `
 body{font:14px/1.4 system-ui,sans-serif;margin:0;background:#f6f1e7;color:#3A2E25}
 header{background:#C0392B;color:#fff;padding:12px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 header h1{font-size:18px;margin:0}header a{color:#fff}
+nav.tabs{background:#a83226;padding:6px 20px 0;display:flex;gap:4px;flex-wrap:wrap;position:sticky;top:0;z-index:3}
+nav.tabs a{color:#fff;text-decoration:none;padding:7px 14px;border-radius:6px 6px 0 0}
+nav.tabs a:hover{background:#b8473a}
+nav.tabs a[aria-current=page]{background:#f6f1e7;color:#3A2E25;font-weight:600}
+nav.tabs .count{opacity:.75;font-size:12px}
+nav.tabs .alert{background:#fff3b0;color:#3A2E25;border-radius:8px;padding:0 6px;font-size:12px}
 main{padding:16px 20px;display:grid;gap:20px}
 section{background:#fff;border:1px solid #e2d6c3;border-radius:8px;padding:14px;overflow-x:auto}
 h2{margin:0 0 10px;font-size:16px}
+.scroll{max-height:calc(100vh - 240px);min-height:200px;overflow:auto;border:1px solid #eee4d4;border-radius:6px}
 table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #eee4d4;padding:4px 6px;text-align:left;vertical-align:top}
-th{background:#faf6ee;position:sticky;top:0}
+th{background:#faf6ee}
+thead th{position:sticky;top:0;z-index:1}
+.filters{margin:0 0 10px}
+.filters a{display:inline-block;padding:2px 10px;border-radius:10px;background:#f3ece0;color:#3A2E25;text-decoration:none;margin:0 4px 4px 0}
+.filters a[aria-current=page]{background:#3A2E25;color:#fff}
+tr.log-warn td{background:#fff6e5}tr.log-error td{background:#fde4e1}
+.nowrap{white-space:nowrap}.spaced-bottom{margin-bottom:10px}
 input[type=text],input[type=email],input[type=number],input[type=date],select,textarea{font:inherit;padding:3px 4px;border:1px solid #cdbfa8;border-radius:4px;max-width:100%}
 textarea{width:100%}
 button{font:inherit;padding:4px 10px;border:0;border-radius:4px;background:#C0392B;color:#fff;cursor:pointer}

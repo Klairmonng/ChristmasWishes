@@ -191,6 +191,18 @@ export class SqlRepo implements Repo {
       .map(toLogEntry);
   }
 
+  /** How many log lines there are: all of them, warnings and errors, and lines with one of `events`. */
+  logCounts(events: readonly string[]): { all: number; problems: number; events: number } {
+    const marks = events.map(() => '?').join(', ');
+    const [row] = this.sql
+      .exec<{ all_: number; problems: number | null; events: number | null }>(
+        `SELECT COUNT(*) AS all_, SUM(level IN ('warn', 'error')) AS problems, SUM(${events.length ? `event IN (${marks})` : '0'}) AS events FROM log`,
+        ...events,
+      )
+      .toArray();
+    return { all: row?.all_ ?? 0, problems: row?.problems ?? 0, events: row?.events ?? 0 };
+  }
+
   /** Deletes all children, claims, settings and log lines, and every meta key except `keepMeta`. */
   clearAll(keepMeta: string[] = []): void {
     this.write(() => {
