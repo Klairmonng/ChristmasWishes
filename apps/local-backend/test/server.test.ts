@@ -86,7 +86,7 @@ describe('local backend', () => {
       expect(offers.map((c) => c.status)).toEqual(['pending', 'pending', 'pending']);
       expect(backend.store.data.outbox.filter((o) => o.kind === 'organizer_pending')).toHaveLength(3);
 
-      const html = await (await fetch(`${base}/admin`)).text();
+      const html = await (await fetch(`${base}/admin?tab=queue`)).text();
       expect(html).toContain('Waiting offers (3)');
       expect(html.indexOf('donor20@')).toBeLessThan(html.indexOf('donor21@'));
 
@@ -126,7 +126,7 @@ describe('local backend', () => {
       redirect: 'manual',
     });
     expect(backend.store.data.children.find((c) => c.code === 'BL-001')!.address).toBe('с. Тест 2');
-    const html = await (await fetch(`${base}/admin`)).text();
+    const html = await (await fetch(`${base}/admin?tab=children`)).text();
     expect(html).toContain('<option value="с. Тест 2" selected>');
     // Neither the address nor the list reaches the public site.
     const r = await rpc('listChildren', {});
@@ -136,7 +136,7 @@ describe('local backend', () => {
   it('organizers edit an email text, preview it and go back to the built-in one', async () => {
     const post = (body: Record<string, string>) =>
       fetch(`${base}/admin/emails/confirmed`, { method: 'POST', body: new URLSearchParams(body), redirect: 'manual' });
-    const html = await (await fetch(`${base}/admin`)).text();
+    const html = await (await fetch(`${base}/admin?tab=emails`)).text();
     expect(html).toContain('Email texts');
     expect(html).toContain('name="body_bg"');
 
@@ -151,5 +151,53 @@ describe('local backend', () => {
     await post({ reset_bg: 'on' });
     expect(backend.store.data.settings.emailTexts['confirmed.bg']).toBeUndefined();
     expect((await fetch(`${base}/admin/email-preview/nope/bg`)).status).toBe(404);
+  });
+  it('admin page is split into tabs, each with its own section', async () => {
+    const page = async (q: string) => (await fetch(`${base}/admin${q}`)).text();
+    const home = await page('');
+    for (const tab of ['claims', 'queue', 'children', 'outbox', 'log', 'settings', 'emails', 'tools']) {
+      expect(home).toContain(`href="/admin?tab=${tab}"`);
+    }
+    // The default tab is Claims, and only that section is on the page.
+    expect(home).toContain('<a href="/admin?tab=claims" aria-current="page">');
+    expect(home).toContain('id="claims"');
+    expect(home).not.toContain('id="settings"');
+    expect(home).not.toContain('id="log"');
+
+    const settings = await page('?tab=settings');
+    expect(settings).toContain('action="/admin/settings"');
+    expect(settings).not.toContain('id="claims"');
+    expect(await page('?tab=log')).toContain('id="log"');
+    expect(await page('?tab=nope')).toContain('id="claims"');
+  });
+
+  it('claims can be filtered by status, and saving keeps the filter', async () => {
+    const claim = backend.store.data.claims[0]!;
+    const html = await (await fetch(`${base}/admin?tab=claims&status=${claim.status}`)).text();
+    expect(html).toContain(`action="/admin/claims/${claim.id}?status=${claim.status}"`);
+    const other = backend.store.data.claims.find((c) => c.status !== claim.status);
+    if (other) expect(html).not.toContain(`action="/admin/claims/${other.id}`);
+    expect(await (await fetch(`${base}/admin?status=<script>`)).text()).not.toContain('<script>');
+
+    const res = await fetch(`${base}/admin/claims/${claim.id}?status=${claim.status}`, {
+      method: 'POST',
+      body: new URLSearchParams({ status: claim.status, organizerNotes: '' }),
+      redirect: 'manual',
+    });
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe(`/admin?tab=claims&status=${claim.status}`);
+    const tools = await fetch(`${base}/admin/sim?status=confirmed`, { method: 'POST', body: '', redirect: 'manual' });
+    expect(tools.headers.get('location')).toBe('/admin?tab=tools');
+  });
+
+  it('log tab shows warnings by default, everything on request, escaped', async () => {
+    const log = backend.store.data.log;
+    log.push({ at: new Date().toISOString(), level: 'warn', event: 'test_warn', detail: '<b>x</b>' });
+    log.push({ at: new Date().toISOString(), level: 'info', event: 'test_info' });
+    const problems = await (await fetch(`${base}/admin?tab=log`)).text();
+    expect(problems).toContain('test_warn');
+    expect(problems).toContain('&lt;b&gt;x&lt;/b&gt;');
+    expect(problems).not.toContain('test_info');
+    expect(await (await fetch(`${base}/admin?tab=log&log=all`)).text()).toContain('test_info');
   });
 });
