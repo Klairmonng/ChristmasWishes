@@ -123,9 +123,34 @@ export const bg: Catalog = {
 
 /** Organizer-facing messages (Bulgarian only, never contain donor data). */
 export const organizer = {
-  confirmedSubject: (code: string) => `Ново потвърдено дарение: ${code}`,
-  confirmedBody: (code: string) =>
-    `Дарението за ${code} е потвърдено. Данните на дарителя са в таблицата (раздел Claims).`,
+  confirmedSubject: (code: string, child?: { name: string; age: number }) =>
+    child ? `Ново потвърдено дарение: ${code} – ${child.name}, ${child.age} г.` : `Ново потвърдено дарение: ${code}`,
+  confirmedIntro: (code: string) => `Дарението за ${code} е потвърдено.`,
+  confirmedLabels: {
+    code: 'Код',
+    child: 'Дете',
+    wish: 'Желание',
+    category: 'Вид подарък',
+    handoff: 'Предаване',
+    deadline: 'Краен срок',
+    address: 'Адрес за доставка',
+    notes: 'Вътрешни бележки',
+  },
+  childLine: (name: string, age: number) => `${name}, ${age} г.`,
+  categories: {
+    toy: 'Играчка',
+    book: 'Книга',
+    creative: 'Творчество',
+    sport: 'Спорт',
+    clothing: 'Дрехи',
+    other: 'Друго',
+  } as Record<string, string>,
+  handoffModes: {
+    pickup: 'Доброволец ще вземе подаръка от дарителя',
+    dropoff: 'Дарителят ще го донесе на мястото за събиране',
+    courier: 'Дарителят ще го изпрати с куриер',
+  } as Record<string, string>,
+  confirmedFooter: 'Данните за връзка с дарителя са в таблицата (раздел Claims).',
   pendingSubject: (code: string) => `Ново предложение за ${code} чака одобрение`,
   pendingBody: (code: string) =>
     `Някой предложи подарък за ${code}. Одобрете го в таблицата: сменете статуса на confirmed. Предложенията са подредени по дата.`,

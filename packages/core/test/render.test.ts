@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { CATALOGS, EMAIL_KINDS, LANGS, renderEmail, renderSms, SMS_MAX, type EmailData } from '../src';
+import {
+  CATALOGS,
+  EMAIL_KINDS,
+  LANGS,
+  renderEmail,
+  renderOrganizerConfirmed,
+  renderSms,
+  SMS_MAX,
+  type Child,
+  type EmailData,
+} from '../src';
 
 const data: EmailData = {
   status: 'confirmed',
@@ -54,4 +64,55 @@ describe('renderSms', () => {
       }
     });
   }
+});
+
+describe('renderOrganizerConfirmed', () => {
+  const child: Child = {
+    code: 'CW-007',
+    firstName: 'Ива <b>',
+    age: 9,
+    category: 'book',
+    wish: { bg: 'Енциклопедия за космоса', en: 'A space encyclopedia' },
+    published: true,
+    guardianConsent: true,
+    address: 'с. Падеш, ул. Първа 3',
+    internalNotes: 'Носи размер 134',
+  };
+
+  it("lists the child's details in subject, text and html", () => {
+    const e = renderOrganizerConfirmed({ childCode: 'CW-007', handoffMode: 'dropoff' }, child, { deadline: '2026-12-15' });
+    expect(e.subject).toBe('Ново потвърдено дарение: CW-007 – Ива <b>, 9 г.');
+    for (const s of [
+      'Код: CW-007',
+      'Дете: Ива <b>, 9 г.',
+      'Желание: Енциклопедия за космоса',
+      'Вид подарък: Книга',
+      'Предаване: Дарителят ще го донесе на мястото за събиране',
+      'Краен срок: 15 декември',
+      'Адрес за доставка: с. Падеш, ул. Първа 3',
+      'Вътрешни бележки: Носи размер 134',
+    ]) {
+      expect(e.text).toContain(s);
+    }
+    expect(e.html).toContain('Енциклопедия за космоса');
+    expect(e.html).toContain('Ива &lt;b&gt;');
+    expect(e.html).not.toContain('Ива <b>');
+    for (const out of [e.subject, e.html, e.text]) expect(out).not.toMatch(/undefined|NaN|\[object/);
+  });
+
+  it('skips empty optional fields and falls back to the code when the child is missing', () => {
+    const bare = renderOrganizerConfirmed(
+      { childCode: 'CW-007', handoffMode: 'pickup' },
+      { ...child, address: '', internalNotes: undefined },
+    );
+    expect(bare.text).not.toContain('Адрес за доставка');
+    expect(bare.text).not.toContain('Вътрешни бележки');
+    expect(bare.text).not.toContain('Краен срок');
+
+    const none = renderOrganizerConfirmed({ childCode: 'CW-999', handoffMode: 'courier' });
+    expect(none.subject).toBe('Ново потвърдено дарение: CW-999');
+    expect(none.text).toContain('Код: CW-999');
+    expect(none.text).toContain('Предаване: Дарителят ще го изпрати с куриер');
+    for (const out of [none.subject, none.html, none.text]) expect(out).not.toMatch(/undefined|NaN|\[object/);
+  });
 });

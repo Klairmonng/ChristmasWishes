@@ -93,7 +93,14 @@ export function notifyClaim(deps: Deps, claimId: string): void {
     status === 'pending'
       ? { kind: 'organizer_pending', ...renderOrganizerPending(claim.childCode) }
       : status === 'confirmed' && !claim.pendingAt
-        ? { kind: 'organizer_confirmed', ...renderOrganizerConfirmed(claim.childCode) }
+        ? {
+            kind: 'organizer_confirmed',
+            ...renderOrganizerConfirmed(
+              claim,
+              repo.listChildren().find((c) => c.code === claim.childCode),
+              settings,
+            ),
+          }
         : null;
   if (alert && settings.organizerAlertEmail) {
     try {

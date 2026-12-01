@@ -112,6 +112,14 @@ describe('confirm / status / cancel', () => {
     expect(t.emails.map((e) => e.kind)).toEqual(['reserved', 'confirmed', 'organizer_confirmed']);
     expect(t.emails[2]!.to).toBe('org@example.org');
     expect(t.emails[2]!.text).not.toContain('Георги');
+    // the organizer alert carries the child's details, but no donor data
+    const org = t.emails[2]!;
+    expect(org.subject).toContain('CW-001 – Мария, 7 г.');
+    for (const s of ['Мария, 7 г.', 'LEGO комплект', 'Играчка', 'secret note']) expect(org.text).toContain(s);
+    for (const s of ['0888', 'Georgi@', 'Тодор Александров', 'Благоевград']) {
+      expect(org.text).not.toContain(s);
+      expect(org.html).not.toContain(s);
+    }
     expect(t.sms).toHaveLength(1);
     expect(t.sms[0]!.to).toBe('+359888123456');
     // confirming twice is harmless
