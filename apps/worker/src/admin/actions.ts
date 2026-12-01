@@ -31,7 +31,7 @@ function pickAddress(value: string, list: string[], current?: string): string | 
 }
 
 /**
- * Applies an admin form POST inside the store. Returns the page section to jump back to.
+ * Applies an admin form POST inside the store. Returns the tab to go back to (see `ADMIN_TABS` in page.ts).
  * Changes to claims work like an organizer editing the Sheet: the job fills in times and sends emails.
  */
 export function applyAdminAction(core: StoreCore, path: string, form: URLSearchParams, identity: string): string {

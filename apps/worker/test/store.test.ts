@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { EMAIL_PLACEHOLDER_GUIDE } from '@cw/core';
 import { applyAdminAction } from '../src/admin/actions';
 import { claimsCsv } from '../src/admin/csv';
-import { renderAdminPage } from '../src/admin/page';
+import { ADMIN_TABS, adminHref, adminRedirect, parseAdminView, renderAdminPage } from '../src/admin/page';
 import { redactContacts } from '../src/store/core';
 import type { OutboxRow } from '../src/store/outbox';
 import { newCore, offerPayload } from './store-helpers';
@@ -101,9 +101,9 @@ describe('admin actions', () => {
     expect(after.get(first!.id)).toBe('confirmed');
     expect(after.get(second!.id)).toBe('declined');
 
-    const snap = await core.snapshot('org@example.org');
-    expect(snap.audit[0]).toMatchObject({ event: 'claim_status_by_admin', claimId: first!.id });
-    expect(snap.audit[0]!.detail).toContain('org@example.org');
+    const snap = await core.snapshot('org@example.org', { log: 'changes' });
+    expect(snap.log[0]).toMatchObject({ event: 'claim_status_by_admin', claimId: first!.id });
+    expect(snap.log[0]!.detail).toContain('org@example.org');
   });
 
   it('ignores the test tools outside local testing', () => {
@@ -142,14 +142,14 @@ describe('CSV export', () => {
   it('neutralizes formulas, leaves out the secret tokens and is written to the audit log', async () => {
     const { core } = newCore();
     core.call('createClaim', offerPayload(core, { notes: '=HYPERLINK("http://evil.example","click")' }));
-    const snap = await core.snapshot('org@example.org', 'claims');
+    const snap = await core.snapshot('org@example.org', { exported: 'claims', log: 'changes' });
     const csv = claimsCsv(snap);
     expect(csv).toContain(`"'=HYPERLINK(""http://evil.example"",""click"")"`);
     const claim = core.repo.listClaims()[0]!;
     expect(csv).not.toContain(claim.statusToken);
     if (claim.confirmToken) expect(csv).not.toContain(claim.confirmToken);
-    expect(snap.audit[0]).toMatchObject({ event: 'data_exported' });
-    expect(snap.audit[0]!.detail).toContain('claims.csv (org@example.org)');
+    expect(snap.log[0]).toMatchObject({ event: 'data_exported' });
+    expect(snap.log[0]!.detail).toContain('claims.csv (org@example.org)');
   });
 });
 
@@ -157,9 +157,9 @@ describe('local testing data', () => {
   it('a new store starts without children, also on this computer', async () => {
     const { core } = newCore({ localTools: true }, {}, { seed: false });
     expect(core.repo.listChildren()).toEqual([]);
-    const html = renderAdminPage(await core.snapshot('local'));
-    expect(html).toContain('No children yet.');
-    expect(html).toContain('Add test children');
+    const snap = await core.snapshot('local');
+    expect(renderAdminPage(snap, { tab: 'children' })).toContain('No children yet.');
+    expect(renderAdminPage(snap, { tab: 'tools' })).toContain('Add test children</button>');
   });
 
   it('"Delete all data on this computer" empties the store, only when ticked', async () => {
@@ -188,11 +188,115 @@ describe('local testing data', () => {
   });
 });
 
+describe('admin tabs', () => {
+  const q = (s: string) => new URLSearchParams(s);
+
+  it('reads only known tabs and filters from the query string', () => {
+    expect(parseAdminView(q(''))).toEqual({ tab: 'claims' });
+    expect(parseAdminView(q('tab=queue'))).toEqual({ tab: 'queue' });
+    expect(parseAdminView(q('tab=claims&status=confirmed'))).toEqual({ tab: 'claims', status: 'confirmed' });
+    expect(parseAdminView(q('tab=log&log=all'))).toEqual({ tab: 'log', log: 'all' });
+    expect(parseAdminView(q('tab=log&log=changes'))).toEqual({ tab: 'log', log: 'changes' });
+    expect(parseAdminView(q('tab=log&log=problems'))).toEqual({ tab: 'log' });
+    // Unknown values, and filters that belong to another tab, are dropped.
+    expect(parseAdminView(q('tab=%3Cscript%3E&status=nope&log=x'))).toEqual({ tab: 'claims' });
+    expect(parseAdminView(q('tab=claims&status=%22%3E%3Cb%3E'))).toEqual({ tab: 'claims' });
+    expect(parseAdminView(q('tab=queue&status=confirmed&log=all'))).toEqual({ tab: 'queue' });
+    expect(parseAdminView(q('tab=log&status=confirmed'))).toEqual({ tab: 'log' });
+  });
+
+  it('builds links and redirects that keep the claims filter only on the claims tab', () => {
+    expect(adminHref({ tab: 'claims', status: 'pending' })).toBe('/admin?tab=claims&status=pending');
+    expect(adminHref({ tab: 'log', log: 'all' })).toBe('/admin?tab=log&log=all');
+    expect(adminHref({ tab: 'log', log: 'problems' })).toBe('/admin?tab=log');
+    expect(adminRedirect('claims', q('status=confirmed'))).toBe('/admin?tab=claims&status=confirmed');
+    expect(adminRedirect('queue', q('status=confirmed'))).toBe('/admin?tab=queue');
+    expect(adminRedirect('claims', q('status=bogus&tab=log'))).toBe('/admin?tab=claims');
+    expect(adminRedirect('nothing', q(''))).toBe('/admin?tab=claims');
+  });
+
+  it('shows a tab bar and only the active section', async () => {
+    const { core } = newCore();
+    core.call('createClaim', offerPayload(core));
+    const snap = await core.snapshot('org@example.org');
+    for (const tab of ADMIN_TABS) {
+      const html = renderAdminPage(snap, { tab });
+      expect(html.match(/<section id="[a-z]+"/g), tab).toEqual([`<section id="${tab}"`]);
+      expect(html).toContain(`<a href="/admin?tab=${tab}" aria-current="page">`);
+      for (const other of ADMIN_TABS) expect(html).toContain(`href="/admin?tab=${other}"`);
+      // The page stays script-free (the CSP allows none), so tabs are plain links.
+      expect(html).not.toMatch(/<script|onclick|onsubmit/i);
+    }
+    expect(renderAdminPage(snap)).toContain('<section id="claims"');
+  });
+
+  it('filters claims by status and keeps the filter on the save form', async () => {
+    const { core } = newCore();
+    core.call('createClaim', offerPayload(core));
+    core.call('createClaim', offerPayload(core, { childCode: core.repo.listChildren()[1]!.code }));
+    const [a, b] = core.repo.listClaims();
+    core.repo.updateClaim(b!.id, { status: 'delivered' });
+    const snap = await core.snapshot('org@example.org');
+
+    const all = renderAdminPage(snap, { tab: 'claims' });
+    expect(all).toContain(`action="/admin/claims/${a!.id}"`);
+    expect(all).toContain(`action="/admin/claims/${b!.id}"`);
+
+    const delivered = renderAdminPage(snap, { tab: 'claims', status: 'delivered' });
+    expect(delivered).not.toContain(`/admin/claims/${a!.id}`);
+    expect(delivered).toContain(`action="/admin/claims/${b!.id}?status=delivered"`);
+    expect(delivered).toContain('<a href="/admin?tab=claims&amp;status=delivered" aria-current="page">delivered (1)</a>');
+    expect(delivered).toContain('Claims (1 delivered of 2)');
+    expect(renderAdminPage(snap, { tab: 'claims', status: 'shipped' })).toContain('No claims with this status.');
+  });
+
+  it('log tab: warnings and errors by default, everything or organizer changes on request, newest first', async () => {
+    const { core } = newCore();
+    const at = (m: number) => new Date(Date.UTC(2026, 11, 1, 8, m)).toISOString();
+    core.repo.log({ at: at(1), level: 'warn', event: 'first_warning', detail: '<b>not html</b>' });
+    core.repo.log({ at: at(2), level: 'info', event: 'just_info' });
+    core.repo.log({ at: at(3), level: 'error', event: 'second_error' });
+    applyAdminAction(core, '/admin/settings', new URLSearchParams({ deadline: '2026-12-20' }), 'org@example.org');
+
+    const problems = await core.snapshot('org@example.org', { log: 'problems' });
+    expect(problems.log.map((e) => e.event)).toEqual(['second_error', 'first_warning']);
+    expect(problems.logCounts).toEqual({ problems: 2, changes: 1, all: 4 });
+    const html = renderAdminPage(problems, { tab: 'log' });
+    expect(html).toContain('<a href="/admin?tab=log" aria-current="page">Warnings and errors (2)</a>');
+    expect(html).toContain('<a href="/admin?tab=log&amp;log=all">Everything (4)</a>');
+    expect(html).toContain('&lt;b&gt;not html&lt;/b&gt;');
+    expect(html).not.toContain('just_info');
+    expect(html.indexOf('second_error')).toBeLessThan(html.indexOf('first_warning'));
+    // The tab bar shows how many warnings and errors there are, on every tab.
+    expect(renderAdminPage(problems, { tab: 'settings' })).toContain('<span class="alert" title="warnings and errors">2</span>');
+
+    const all = await core.snapshot('org@example.org', { log: 'all' });
+    expect(all.log.map((e) => e.event)).toEqual(['settings_changed', 'second_error', 'just_info', 'first_warning']);
+    expect(renderAdminPage(all, { tab: 'log', log: 'all' })).toContain('<a href="/admin?tab=log&amp;log=all" aria-current="page">');
+
+    const changes = await core.snapshot('org@example.org', { log: 'changes' });
+    expect(changes.log.map((e) => e.event)).toEqual(['settings_changed']);
+
+    // Other tabs don't load log lines; an unknown value loads none.
+    expect((await core.snapshot('org@example.org')).log).toEqual([]);
+    expect((await core.snapshot('org@example.org', { log: 'x' as never })).log).toEqual([]);
+  });
+
+  it('puts long lists in scroll boxes with a header row that stays in view', async () => {
+    const { core } = newCore();
+    core.call('createClaim', offerPayload(core));
+    const snap = await core.snapshot('org@example.org', { log: 'all' });
+    for (const tab of ['claims', 'queue', 'children', 'outbox', 'log'] as const) {
+      expect(renderAdminPage(snap, { tab }), tab).toMatch(/<div class="scroll"><table>(<thead>|<tbody>)/);
+    }
+  });
+});
+
 describe('placeholder guide on /admin', () => {
   it('shows every placeholder with examples from the current Settings', async () => {
     const { core } = newCore();
     core.repo.updateSettings({ handoffModes: ['pickup', 'dropoff'], deadline: '2026-12-15' });
-    const html = renderAdminPage(await core.snapshot('org@example.org'));
+    const html = renderAdminPage(await core.snapshot('org@example.org'), { tab: 'emails' });
     const guide = html.split('id="placeholders"')[1]!.split('</details>')[0]!;
     for (const key of Object.keys(EMAIL_PLACEHOLDER_GUIDE)) expect(guide, key).toContain(`<code>{${key}}</code>`);
 

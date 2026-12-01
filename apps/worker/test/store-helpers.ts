@@ -57,7 +57,7 @@ export function offerPayload(core: StoreCore, over: Record<string, unknown> = {}
 /** The admin side of the Durable Object (`WishesStore`) without the Durable Object runtime. */
 export function adminStore(core: StoreCore): AdminStore {
   return {
-    adminSnapshot: (identity, exported) => core.snapshot(identity, exported),
+    adminSnapshot: (identity, opts) => core.snapshot(identity, opts),
     async adminAction(identity, csrf, path, form) {
       if (!(await core.checkCsrf(identity, csrf))) return { ok: false, error: 'csrf' };
       return { ok: true, section: applyAdminAction(core, path, new URLSearchParams(form), identity) };
