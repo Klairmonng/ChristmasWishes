@@ -73,4 +73,11 @@ describe('setup warnings on /admin', () => {
     const { core } = newCore({ setupProblems: cfg.setupProblems });
     expect(core.configWarnings().join()).toMatch(/TURNSTILE_SECRET is not set/);
   });
+
+  it('warns while Alert email is empty in Settings', () => {
+    const empty = newCore({}, {}, { seed: false }).core;
+    expect(empty.configWarnings().join()).toMatch(/Alert email is empty/);
+    const filled = newCore().core; // test data fills in an alert address
+    expect(filled.configWarnings().join()).not.toMatch(/Alert email/);
+  });
 });

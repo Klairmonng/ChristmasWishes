@@ -252,6 +252,9 @@ export class StoreCore {
     else if (s.emailProvider !== 'brevo') out.push('EMAIL_PROVIDER is not set: emails wait in the queue and are not sent.');
     else if (!s.brevoApiKey || !s.emailFrom) out.push('BREVO_API_KEY or EMAIL_FROM is not set: emails are not sent.');
     if (s.emailAllowlist.length) out.push(`Test mode: emails go only to ${s.emailAllowlist.join(', ')} (EMAIL_ALLOWLIST).`);
+    if (!this.repo.getSettings().organizerAlertEmail.trim()) {
+      out.push('Alert email is empty in Settings: organizers get no email about new offers to approve.');
+    }
     if (this.repo.getSettings().smsEnabled && !smsConfigured(s)) out.push('SMS is on in Settings, but no SMS provider is set up: SMS are skipped.');
     return out;
   }
