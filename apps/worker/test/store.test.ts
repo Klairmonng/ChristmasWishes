@@ -151,6 +151,16 @@ describe('CSV export', () => {
     expect(snap.log[0]).toMatchObject({ event: 'data_exported' });
     expect(snap.log[0]!.detail).toContain('claims.csv (org@example.org)');
   });
+
+  it('still logs downloads asked for the old way (Worker and store on different versions during a deploy)', async () => {
+    const { core } = newCore();
+    await core.snapshot('org@example.org', 'children');
+    expect(core.repo.listLog().at(-1)).toMatchObject({ event: 'data_exported', detail: 'children.csv (org@example.org)' });
+    const before = core.repo.listLog().length;
+    await core.snapshot('org@example.org', null);
+    await core.snapshot('org@example.org', 'secrets' as never);
+    expect(core.repo.listLog().length).toBe(before);
+  });
 });
 
 describe('local testing data', () => {
@@ -280,6 +290,21 @@ describe('admin tabs', () => {
     // Other tabs don't load log lines; an unknown value loads none.
     expect((await core.snapshot('org@example.org')).log).toEqual([]);
     expect((await core.snapshot('org@example.org', { log: 'x' as never })).log).toEqual([]);
+  });
+
+  it('log tab "Everything" shows no donor details, even after a failed send that repeats the address', async () => {
+    const { core } = newCore();
+    const offer = offerPayload(core, { name: 'Мария Тестова' });
+    core.call('createClaim', offer);
+    const id = core.repo.listClaims()[0]!.id;
+    applyAdminAction(core, `/admin/claims/${id}/approve`, new URLSearchParams(), 'org@example.org');
+    const { fetchFn } = fakeBrevo(400, `{"message":"invalid email ${offer.email} for ${offer.phone}"}`);
+    await core.deliver(fetchFn);
+
+    const snap = await core.snapshot('org@example.org', { log: 'all' });
+    expect(snap.log.map((e) => e.event)).toEqual(expect.arrayContaining(['claim_created', 'claim_status_by_admin', 'email_send_failed']));
+    const html = renderAdminPage({ ...snap, claims: [], outbox: [] }, { tab: 'log', log: 'all' });
+    for (const secret of [offer.email, offer.phone, offer.name, offer.address]) expect(html).not.toContain(secret);
   });
 
   it('puts long lists in scroll boxes with a header row that stays in view', async () => {
