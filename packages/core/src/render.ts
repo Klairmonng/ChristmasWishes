@@ -285,13 +285,15 @@ export function renderSms(kind: 'confirmed' | 'delivered', lang: Lang, childName
 }
 
 /**
- * Organizer alert for a confirmed donation: the child's details so organizers don't have to open the Sheet.
- * Never contains donor data (name, phone, email, address) — those stay in the Sheet.
+ * Organizer alert for a confirmed donation: the child's details and the donor's contact details (name, phone,
+ * email, and for pickups the convenient time to call), so organizers can act without opening the Sheet.
+ * The donor's home address, municipality and notes stay in the Sheet / admin page.
  */
 export function renderOrganizerConfirmed(
-  claim: Pick<Claim, 'childCode' | 'handoffMode'>,
+  claim: Pick<Claim, 'childCode' | 'handoffMode'> &
+    Partial<Pick<Claim, 'donorName' | 'phone' | 'email' | 'pickupWindow'>>,
   child?: Child,
-  settings?: Pick<Settings, 'deadline'>,
+  settings?: Partial<Pick<Settings, 'deadline' | 'dataDeletionDate'>>,
 ) {
   const code = claim.childCode;
   const L = organizer.confirmedLabels;
@@ -307,9 +309,24 @@ export function renderOrganizerConfirmed(
   if (deadline) rows.push([L.deadline, deadline]);
   if (child?.address?.trim()) rows.push([L.address, child.address.trim()]);
   if (child?.internalNotes?.trim()) rows.push([L.notes, child.internalNotes.trim()]);
+  const donor: [string, string | undefined][] = [
+    [L.donor, claim.donorName],
+    [L.phone, claim.phone],
+    [L.email, claim.email],
+    [
+      L.pickupWindow,
+      claim.handoffMode === 'pickup' && claim.pickupWindow
+        ? (organizer.pickupWindows[claim.pickupWindow] ?? claim.pickupWindow)
+        : '',
+    ],
+  ];
+  for (const [k, v] of donor) if (v?.trim()) rows.push([k, v.trim()]);
 
   const intro = organizer.confirmedIntro(code);
-  const text = [intro, '', ...rows.map(([k, v]) => `${k}: ${v}`), '', organizer.confirmedFooter].join('\n');
+  const footer = organizer.confirmedFooter(
+    settings?.dataDeletionDate ? formatDate(settings.dataDeletionDate, 'bg-BG') : '',
+  );
+  const text = [intro, '', ...rows.map(([k, v]) => `${k}: ${v}`), '', footer].join('\n');
   const table = rows
     .map(
       ([k, v]) =>
@@ -319,7 +336,7 @@ export function renderOrganizerConfirmed(
   const html =
     `<p>${esc(intro)}</p>` +
     `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:8px 0 14px">${table}</table>` +
-    `<p style="color:#6B5D52">${esc(organizer.confirmedFooter)}</p>`;
+    `<p style="color:#6B5D52">${esc(footer)}</p>`;
   const subject = organizer.confirmedSubject(code, child ? { name: child.firstName, age: child.age } : undefined);
   return { subject, text, html };
 }

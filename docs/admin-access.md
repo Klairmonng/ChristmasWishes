@@ -191,7 +191,7 @@ You can send them this:
 
 - On the admin page, the **Log** tab has an **Organizer changes** list with every change and CSV download, and
   who made it. Look at it from time to time. If you see a change nobody remembers, tell the other organizers.
-- CSV files contain donor data. Delete them when you no longer need them, and at the latest on the data
+- CSV files and the "new confirmed gift" alert emails contain donor data. Delete them when you no longer need them, and at the latest on the data
   deletion date.
 
 ## Problems
