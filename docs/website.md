@@ -220,6 +220,13 @@ The data (children, offers, settings) stays in Cloudflare when you put a new ver
 - **No emails arrive:** read the notes at the top of the admin page and the **Emails and SMS** section. If it
   says the Brevo key is missing, run Part 7, step 6 again. If emails show as failed, check in Brevo that the
   domain is verified (Part 4).
+- **Emails fail with an error about an IP address:** Brevo blocks API keys used from addresses it does not
+  know. The website runs on Cloudflare's servers, whose addresses change, so turn the blocking off: in Brevo,
+  open **Security**, **Authorized IPs**, and deactivate the blocking of unknown IP addresses. Then choose
+  **Send again** on the failed emails on the admin page.
+- **Emails fail with "account not yet activated" or similar:** new Brevo accounts sometimes have to be
+  approved before they can send. Fill in the company profile in Brevo and, if it still fails, write to Brevo
+  support.
 - **Emails land in spam:** Brevo has not verified the domain yet, or a DNS record from Part 4 is missing.
 - **The admin page says "Forbidden":** see "Problems" in
   [Admin page: only for the organizers](admin-access.md#problems).
