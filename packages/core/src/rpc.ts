@@ -65,9 +65,21 @@ export function handleRpc(bodyText: string, deps: Deps, sec: RpcSecurity): Resul
     return err('replayed_request');
   }
   const payload = req.payload && typeof req.payload === 'object' ? req.payload : {};
+  return dispatchRpc(req.op, payload, deps, sec.realNow);
+}
 
+/**
+ * Runs one operation. Used by `handleRpc` after the signature check, and directly by backends that are
+ * called without the signed envelope (the Cloudflare Durable Object). Never throws.
+ */
+export function dispatchRpc(
+  op: unknown,
+  payload: Record<string, unknown>,
+  deps: Deps,
+  realNow: () => number = () => Date.now(),
+): Result<unknown> {
   try {
-    switch (req.op) {
+    switch (op as RpcOp) {
       case 'listChildren':
         return ok(listChildren(deps));
       case 'createClaim': {
@@ -90,12 +102,14 @@ export function handleRpc(bodyText: string, deps: Deps, sec: RpcSecurity): Resul
         return err('bad_request');
     }
   } catch (e) {
+    // Another request held the lock too long: the Worker answers "try again in a minute".
+    if (e instanceof Error && e.name === 'LockTimeout') return err('backend_unavailable');
     try {
       deps.repo.log({
-        at: new Date(sec.realNow()).toISOString(),
+        at: new Date(realNow()).toISOString(),
         level: 'error',
         event: 'rpc_failed',
-        detail: `${req.op}: ${e instanceof Error ? e.message : String(e)}`.slice(0, 200),
+        detail: `${String(op)}: ${e instanceof Error ? e.message : String(e)}`.slice(0, 200),
       });
     } catch {
       /* ignore */

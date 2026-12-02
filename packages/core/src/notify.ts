@@ -5,16 +5,17 @@ import {
   childDisplayName,
   renderEmail,
   renderOrganizerConfirmed,
+  renderOrganizerPending,
   renderSms,
 } from './render';
-import type { Claim, ClaimStatus } from './types';
+import { emailTextKey, ENDED_STATUSES, type Claim, type ClaimStatus } from './types';
 
 export const MAX_NOTIFY_ATTEMPTS = 5;
 const SMS_STATUSES: readonly ClaimStatus[] = ['confirmed', 'delivered'];
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 200);
 
-/** Fields cleared when a claim is anonymized (cancelled/expired claims, or after the deletion date). */
+/** Fields cleared when a claim is anonymized (cancelled/expired/declined claims, or after the deletion date). */
 export function anonymizePatch(at: string): Partial<Claim> {
   return {
     donorName: '',
@@ -34,7 +35,7 @@ export function sendClaimEmail(deps: Deps, claim: Claim, kind: EmailKind): void 
   const settings = deps.repo.getSettings();
   const child = deps.repo.listChildren().find((c) => c.code === claim.childCode);
   const data = buildEmailData(deps.siteUrl, claim, child, settings);
-  const email = renderEmail(kind, claim.lang, data);
+  const email = renderEmail(kind, claim.lang, data, settings.emailTexts[emailTextKey(kind, claim.lang)]);
   deps.mailer.send({ to: claim.email, kind, ...email });
 }
 
@@ -46,27 +47,30 @@ export function sendClaimEmail(deps: Deps, claim: Claim, kind: EmailKind): void 
 export function notifyClaim(deps: Deps, claimId: string): void {
   const { repo, clock } = deps;
   const claim = repo.listClaims().find((c) => c.id === claimId);
-  if (!claim || claim.anonymizedAt || !claim.email) return;
+  if (!claim || claim.anonymizedAt) return;
   if (claim.status === claim.lastNotifiedStatus) return;
   if (claim.notifyAttempts >= MAX_NOTIFY_ATTEMPTS) return;
   const now = clock.now().toISOString();
   const status = claim.status;
-  const releasing = status === 'cancelled' || status === 'expired';
+  const releasing = ENDED_STATUSES.includes(status);
 
-  try {
-    sendClaimEmail(deps, claim, status);
-  } catch (e) {
-    const attempts = claim.notifyAttempts + 1;
-    const gaveUp = attempts >= MAX_NOTIFY_ATTEMPTS;
-    repo.updateClaim(claim.id, { notifyAttempts: attempts, ...(gaveUp && releasing ? anonymizePatch(now) : {}) });
-    repo.log({
-      at: now,
-      level: gaveUp ? 'error' : 'warn',
-      event: 'email_failed',
-      claimId: claim.id,
-      detail: `${status} attempt ${attempts}: ${errText(e)}`,
-    });
-    return;
+  // The email field may be switched off or left empty; then the donor follows the status page (and SMS).
+  if (claim.email) {
+    try {
+      sendClaimEmail(deps, claim, status);
+    } catch (e) {
+      const attempts = claim.notifyAttempts + 1;
+      const gaveUp = attempts >= MAX_NOTIFY_ATTEMPTS;
+      repo.updateClaim(claim.id, { notifyAttempts: attempts, ...(gaveUp && releasing ? anonymizePatch(now) : {}) });
+      repo.log({
+        at: now,
+        level: gaveUp ? 'error' : 'warn',
+        event: 'email_failed',
+        claimId: claim.id,
+        detail: `${status} attempt ${attempts}: ${errText(e)}`,
+      });
+      return;
+    }
   }
 
   const settings = repo.getSettings();
@@ -84,9 +88,23 @@ export function notifyClaim(deps: Deps, claimId: string): void {
     }
   }
 
-  if (status === 'confirmed' && settings.organizerAlertEmail) {
+  // Tell organizers about new offers to approve, or about donations confirmed without them.
+  const alert =
+    status === 'pending'
+      ? { kind: 'organizer_pending', ...renderOrganizerPending(claim.childCode) }
+      : status === 'confirmed' && !claim.pendingAt
+        ? {
+            kind: 'organizer_confirmed',
+            ...renderOrganizerConfirmed(
+              claim,
+              repo.listChildren().find((c) => c.code === claim.childCode),
+              settings,
+            ),
+          }
+        : null;
+  if (alert && settings.organizerAlertEmail) {
     try {
-      deps.mailer.send({ to: settings.organizerAlertEmail, kind: 'organizer_confirmed', ...renderOrganizerConfirmed(claim.childCode) });
+      deps.mailer.send({ to: settings.organizerAlertEmail, ...alert });
     } catch (e) {
       repo.log({ at: now, level: 'warn', event: 'organizer_alert_failed', claimId: claim.id, detail: errText(e) });
     }

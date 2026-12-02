@@ -1,6 +1,17 @@
 import { err, ok, type FieldErrors, type Result } from './errors';
 import { cleanText, normalizeEmail, normalizePhone } from './normalize';
-import { COURIERS, HANDOFF_MODES, PICKUP_WINDOWS, isLang, type HandoffMode, type Lang, type Settings } from './types';
+import { DEFAULT_FIELDS } from './settings';
+import {
+  COURIERS,
+  HANDOFF_MODES,
+  PICKUP_WINDOWS,
+  isLang,
+  type FieldMode,
+  type FormField,
+  type HandoffMode,
+  type Lang,
+  type Settings,
+} from './types';
 
 export interface ClaimInput {
   childCode: string;
@@ -18,11 +29,15 @@ export interface ClaimInput {
   idempotencyKey: string;
 }
 
-export type ValidationSettings = Pick<Settings, 'handoffModes' | 'pickupMunicipalities'>;
+export type ValidationSettings = Pick<Settings, 'handoffModes' | 'pickupMunicipalities'> & Partial<Pick<Settings, 'fields'>>;
 
-const CHILD_CODE = /^[A-Z]{2,4}-\d{3,4}$/;
+/** Prefix (letter, then up to 5 letters or digits), a dash and a number, e.g. CW-007. */
+const CHILD_CODE = /^[A-Z][A-Z0-9]{0,5}-\d{1,5}$/;
 const NAME = /^\p{L}[\p{L}\p{M}\s'’.-]*$/u;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/** The same check as the offer form, for an address already normalized. */
+export const isEmail = (value: string) => value.length <= 254 && EMAIL.test(value);
 const KEY = /^[A-Za-z0-9-]{8,64}$/;
 
 export const isChildCode = (v: unknown): v is string => typeof v === 'string' && CHILD_CODE.test(v);
@@ -42,15 +57,32 @@ export function validateClaimInput(raw: unknown, settings: ValidationSettings): 
   else if (name.length > 80) fields.name = 'too_long';
   else if (name.length < 2 || !NAME.test(name)) fields.name = 'invalid';
 
-  const phoneRaw = cleanText(r.phone);
-  const phone = phoneRaw ? normalizePhone(phoneRaw) : null;
-  if (!phoneRaw) fields.phone = 'required';
-  else if (!phone) fields.phone = 'invalid';
+  const mode = (f: FormField): FieldMode => settings.fields?.[f] ?? DEFAULT_FIELDS[f];
 
-  const email = normalizeEmail(cleanText(r.email));
-  if (!email) fields.email = 'required';
-  else if (email.length > 254) fields.email = 'too_long';
-  else if (!EMAIL.test(email)) fields.email = 'invalid';
+  let phone = '';
+  if (mode('phone') !== 'off') {
+    const raw = cleanText(r.phone);
+    const normalized = raw ? normalizePhone(raw) : null;
+    if (normalized) phone = normalized;
+    else if (raw) fields.phone = 'invalid';
+    else if (mode('phone') === 'required') fields.phone = 'required';
+  }
+
+  let email = '';
+  if (mode('email') !== 'off') {
+    const value = normalizeEmail(cleanText(r.email));
+    if (!value) {
+      if (mode('email') === 'required') fields.email = 'required';
+    } else if (value.length > 254) fields.email = 'too_long';
+    else if (!EMAIL.test(value)) fields.email = 'invalid';
+    else email = value;
+  }
+
+  // Both optional and both empty: we still need one way to reach the donor.
+  if (!phone && !email && !fields.phone && !fields.email) {
+    if (mode('phone') !== 'off') fields.phone = 'required';
+    if (mode('email') !== 'off') fields.email = 'required';
+  }
 
   const enabled = settings.handoffModes.length ? settings.handoffModes : (['pickup'] as HandoffMode[]);
   const requested = typeof r.handoffMode === 'string' && r.handoffMode ? r.handoffMode : enabled[0];
@@ -59,29 +91,38 @@ export function validateClaimInput(raw: unknown, settings: ValidationSettings): 
     : undefined;
   if (!handoffMode || !enabled.includes(handoffMode)) fields.handoffMode = 'invalid';
 
-  let municipality = cleanText(r.municipality);
-  let address = cleanText(r.address);
-  let pickupWindow = cleanText(r.pickupWindow);
+  let municipality = '';
+  let address = '';
+  let pickupWindow = '';
+  // Address details are only collected when organizers pick the gift up (data minimization).
   if (handoffMode === 'pickup') {
-    if (!municipality) fields.municipality = 'required';
-    else if (!settings.pickupMunicipalities.includes(municipality)) fields.municipality = 'invalid';
-    if (!address) fields.address = 'required';
-    else if (address.length > 200) fields.address = 'too_long';
-    else if (address.length < 5) fields.address = 'invalid';
-    if (!pickupWindow) fields.pickupWindow = 'required';
-    else if (!(PICKUP_WINDOWS as readonly string[]).includes(pickupWindow)) fields.pickupWindow = 'invalid';
-  } else {
-    // Address is only collected when organizers pick the gift up (data minimization).
-    municipality = '';
-    address = '';
-    pickupWindow = '';
+    if (mode('municipality') !== 'off') {
+      municipality = cleanText(r.municipality);
+      if (!municipality) {
+        if (mode('municipality') === 'required') fields.municipality = 'required';
+      } else if (!settings.pickupMunicipalities.includes(municipality)) fields.municipality = 'invalid';
+    }
+    if (mode('address') !== 'off') {
+      address = cleanText(r.address);
+      if (!address) {
+        if (mode('address') === 'required') fields.address = 'required';
+      } else if (address.length > 200) fields.address = 'too_long';
+      else if (address.length < 5) fields.address = 'invalid';
+    }
+    if (mode('pickupWindow') !== 'off') {
+      pickupWindow = cleanText(r.pickupWindow);
+      if (!pickupWindow) {
+        if (mode('pickupWindow') === 'required') fields.pickupWindow = 'required';
+      } else if (!(PICKUP_WINDOWS as readonly string[]).includes(pickupWindow)) fields.pickupWindow = 'invalid';
+    }
   }
 
-  const notes = cleanText(r.notes, true);
+  const notes = mode('notes') === 'off' ? '' : cleanText(r.notes, true);
   if (notes.length > 500) fields.notes = 'too_long';
+  else if (!notes && mode('notes') === 'required') fields.notes = 'required';
 
   const lang = isLang(r.lang) ? r.lang : 'bg';
-  const smsOptIn = r.smsOptIn === true;
+  const smsOptIn = r.smsOptIn === true && phone !== '';
 
   if (r.consent !== true) fields.consent = 'required';
   const consentVersion = typeof r.consentVersion === 'string' ? r.consentVersion.trim() : '';
@@ -94,7 +135,7 @@ export function validateClaimInput(raw: unknown, settings: ValidationSettings): 
   return ok({
     childCode,
     name,
-    phone: phone as string,
+    phone,
     email,
     handoffMode: handoffMode as HandoffMode,
     municipality,

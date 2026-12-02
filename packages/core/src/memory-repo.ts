@@ -1,4 +1,5 @@
 import type { Repo } from './ports';
+import { resolveSettings } from './settings';
 import type { Child, Claim, LogEntry, Settings } from './types';
 
 export interface RepoData {
@@ -14,8 +15,18 @@ const MAX_LOG = 2000;
 /** In-memory Repo over a plain data object. Returns copies so callers can't mutate stored rows. */
 export function createMemoryRepo(data: RepoData, onChange: () => void = () => {}): Repo {
   return {
-    getSettings: () => ({ ...data.settings }),
+    getSettings: () => resolveSettings(data.settings),
+    updateSettings(patch) {
+      Object.assign(data.settings, patch);
+      onChange();
+    },
     listChildren: () => data.children.map((c) => ({ ...c, wish: { ...c.wish } })),
+    updateChild(code, patch) {
+      const row = data.children.find((c) => c.code === code);
+      if (!row) throw new Error(`child not found: ${code}`);
+      Object.assign(row, patch);
+      onChange();
+    },
     listClaims: () => data.claims.map((c) => ({ ...c })),
     insertClaim(claim) {
       data.claims.push({ ...claim });

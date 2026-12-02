@@ -27,6 +27,7 @@ function card(c: PublicChild, i: number) {
       h('span', { class: 'chip' }, (t.categories as Record<string, string>)[c.category] ?? c.category),
     ),
     h('p', { class: 'tag__wish' }, quote(wishOf(c.wish))),
+    free && c.waiting > 0 ? h('p', { class: 'tag__waiting' }, t.wishes.waiting) : null,
     free && open
       ? h('a', { class: 'btn', href: `${link('claim/')}?child=${encodeURIComponent(c.code)}` }, t.wishes.cta)
       : free
@@ -52,7 +53,9 @@ loadChildren().then((r) => {
     status.textContent = errorText(r.error);
     return;
   }
-  all = r.children.slice().sort((a, b) => Number(b.state === 'available') - Number(a.state === 'available'));
+  // Free wishes first; among them, the ones nobody has offered for yet.
+  const rank = (c: PublicChild) => (c.state !== 'available' ? 2 : c.waiting > 0 ? 1 : 0);
+  all = r.children.slice().sort((a, b) => rank(a) - rank(b));
   open = r.campaign.open;
   const cats = [...new Set(all.map((c) => c.category))];
   for (const c of cats) catSel.append(h('option', { value: c }, (t.categories as Record<string, string>)[c] ?? c));

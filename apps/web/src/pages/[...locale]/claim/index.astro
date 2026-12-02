@@ -26,17 +26,17 @@ const c = t.claim;
         <p class="field__error" data-error-for="name"></p>
       </div>
 
-      <div class="field">
+      <div class="field" data-field="phone">
         <label for="f-phone">{c.phone}</label>
         <input id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="32" required />
         <p class="hint">{c.phoneHint}</p>
         <p class="field__error" data-error-for="phone"></p>
       </div>
 
-      <div class="field">
+      <div class="field" data-field="email">
         <label for="f-email">{c.email}</label>
         <input id="f-email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" required />
-        <p class="hint">{c.emailHint}</p>
+        <p class="hint" id="email-hint">{c.emailHint}</p>
         <p class="field__error" data-error-for="email"></p>
       </div>
 
@@ -48,20 +48,20 @@ const c = t.claim;
       <p class="banner" id="dropoff-info" hidden></p>
 
       <div id="pickup-fields" class="form">
-        <div class="field">
+        <div class="field" data-field="municipality">
           <label for="f-municipality">{c.municipality}</label>
           <select id="f-municipality" name="municipality" required>
             <option value="">{c.municipalityPlaceholder}</option>
           </select>
           <p class="field__error" data-error-for="municipality"></p>
         </div>
-        <div class="field">
+        <div class="field" data-field="address">
           <label for="f-address">{c.address}</label>
           <input id="f-address" name="address" type="text" autocomplete="street-address" maxlength="200" />
           <p class="hint">{c.addressHint}</p>
           <p class="field__error" data-error-for="address"></p>
         </div>
-        <div class="field">
+        <div class="field" data-field="pickupWindow">
           <label for="f-window">{c.pickupWindow}</label>
           <select id="f-window" name="pickupWindow">
             {Object.entries(c.pickupWindows).map(([v, label]) => <option value={v}>{label}</option>)}
@@ -70,7 +70,7 @@ const c = t.claim;
         </div>
       </div>
 
-      <div class="field">
+      <div class="field" data-field="notes">
         <label for="f-notes">{c.notes}</label>
         <textarea id="f-notes" name="notes" maxlength="500"></textarea>
         <p class="hint">{c.notesHint}</p>
@@ -79,7 +79,7 @@ const c = t.claim;
 
       <p class="muted" id="budget-hint"></p>
 
-      <label class="choice"><input type="checkbox" name="smsOptIn" /> <span>{c.sms}</span></label>
+      <label class="choice" id="sms-box"><input type="checkbox" name="smsOptIn" /> <span>{c.sms}</span></label>
 
       <div class="field">
         <label class="choice">

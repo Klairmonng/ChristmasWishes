@@ -1,8 +1,8 @@
 import { HTTP_STATUS, validateClaimInput, type ChildrenView, type ErrorCode, type FieldErrors } from '@cw/core';
 import type { Env, Runtime } from './env';
-import { callBackend } from './rpc-client';
+import { callBackend } from './backend';
 
-const CHILDREN_KEY = 'children-v1';
+export const CHILDREN_KEY = 'children-v2';
 const CHILDREN_TTL = 30;
 const MAX_BODY = 10_000;
 
@@ -41,17 +41,28 @@ async function getChildren(env: Env, rt: Runtime): Promise<ChildrenPayload | nul
 }
 
 async function verifyTurnstile(env: Env, rt: Runtime, token: unknown, ip: string | null): Promise<boolean> {
-  if (!env.TURNSTILE_SECRET) return env.ENVIRONMENT === 'local'; // never skipped outside local
-  if (typeof token !== 'string' || !token || token.length > 2048) return false;
+  if (!env.TURNSTILE_SECRET) {
+    if (env.ENVIRONMENT === 'local') return true;
+    console.warn('[turnstile] failed: TURNSTILE_SECRET is not set'); // never skipped outside local
+    return false;
+  }
+  if (typeof token !== 'string' || !token || token.length > 2048) {
+    console.warn('[turnstile] failed: no token from the form (security check not finished)');
+    return false;
+  }
   const form = new FormData();
   form.append('secret', env.TURNSTILE_SECRET);
   form.append('response', token);
   if (ip) form.append('remoteip', ip);
   try {
     const res = await rt.fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: form });
-    const out = (await res.json()) as { success?: boolean; action?: string };
-    return out.success === true && (!out.action || out.action === 'claim');
-  } catch {
+    const out = (await res.json()) as { success?: boolean; action?: string; hostname?: string; 'error-codes'?: unknown };
+    const ok = out.success === true && (!out.action || out.action === 'claim');
+    // Shown by `wrangler tail`: says whether the secret is wrong, the token was reused, and so on.
+    if (!ok) console.warn('[turnstile] failed:', JSON.stringify({ codes: out['error-codes'] ?? [], action: out.action, hostname: out.hostname }));
+    return ok;
+  } catch (err) {
+    console.warn('[turnstile] siteverify unreachable:', String(err));
     return false;
   }
 }
@@ -94,7 +105,8 @@ export async function handleApi(req: Request, env: Env, rt: Runtime): Promise<Re
         if (!input.ok) return fail(input.error, input.fields);
         if (!(await verifyTurnstile(env, rt, body.turnstileToken, ip))) return fail('turnstile_failed');
         const r = await callBackend<{ statusToken: string }>(env, rt, 'createClaim', { ...body, consent: body.consent === true });
-        if (r.ok || r.error === 'child_taken') await rt.cache.delete(CHILDREN_KEY);
+        // A backend validation error after ours passed means the cached settings are out of date.
+        if (r.ok || r.error === 'child_taken' || r.error === 'validation') await rt.cache.delete(CHILDREN_KEY);
         return r.ok ? json(201, { ok: true, statusToken: r.value.statusToken }) : fail(r.error, r.fields);
       }
       case '/api/claims/confirm':
