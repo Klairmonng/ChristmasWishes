@@ -164,7 +164,7 @@ on those claims, a list under **Emails and SMS**, and a column `email_not_delive
    Brevo accounts it is under **Settings**, **Webhooks**, **Transactional**.
 4. As URL, type the following, with your secret in place of `SECRET` and your domain in place of `YOUR-DOMAIN`:
    ```
-   https://brevo:SECRET@YOUR-DOMAIN/api/brevo-events
+   https://YOUR-DOMAIN/api/brevo-events/SECRET
    ```
 5. Tick **Hard bounce**, **Soft bounce**, **Blocked**, **Invalid email**, **Error** and **Complaint** (spam).
    Leave the others unticked. Save.
@@ -251,7 +251,7 @@ The data (children, offers, settings) stays in Cloudflare when you put a new ver
   address in Brevo under **Transactional**, **Logs**. To see bounces on the admin page, set up the webhook
   in Part 7 ("see on the admin page which emails bounced").
 - **Bounces do not show on the admin page:** check that the webhook URL in Brevo has the same secret as
-  `BREVO_WEBHOOK_SECRET`, starts with `https://brevo:`, and that the secret has at least 16 characters.
+  `BREVO_WEBHOOK_SECRET` at the end (after `/api/brevo-events/`), and that the secret has at least 16 characters.
 - **Emails fail with an error about an IP address:** Brevo blocks API keys used from addresses it does not
   know. The website runs on Cloudflare's servers, whose addresses change, so turn the blocking off: in Brevo,
   open **Security**, **Authorized IPs**, and deactivate the blocking of unknown IP addresses. Then choose

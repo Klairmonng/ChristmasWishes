@@ -90,6 +90,19 @@ describe('Brevo webhook endpoint', () => {
     expect((await handleBrevoEvents(post('{'), env(), s, NOW)).status).toBe(401);
   });
 
+  it('accepts the secret as the last part of the URL, the form Brevo\'s webhook page takes', async () => {
+    const { core, store: s } = store();
+    const at = (path: string) =>
+      new Request(`https://wishes.example.org${path}`, { method: 'POST', headers: { Authorization: `Bearer ${SECRET}` }, body: JSON.stringify(bounce()) });
+    // A wrong secret in the path is refused even with the right header.
+    expect((await handleBrevoEvents(at(`${BREVO_EVENTS_PATH}/wrong-secret-0000000`), env(), s, NOW)).status).toBe(401);
+    const ok = await handleBrevoEvents(at(`${BREVO_EVENTS_PATH}/${SECRET}/`).clone(), env(), s, NOW);
+    expect(ok.status).toBe(200);
+    const plain = new Request(`https://wishes.example.org${BREVO_EVENTS_PATH}/${SECRET}`, { method: 'POST', body: JSON.stringify(bounce({ event: 'soft_bounce' })) });
+    expect(await (await handleBrevoEvents(plain, env(), s, NOW)).json()).toEqual({ ok: true, stored: 1 });
+    expect(core.emailEvents.recent(10)).toHaveLength(2);
+  });
+
   it('answers 503 when the store is down, so Brevo tries again', async () => {
     const broken = () => ({
       recordEmailEvents: () => {

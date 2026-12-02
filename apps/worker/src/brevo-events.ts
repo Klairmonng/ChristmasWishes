@@ -27,11 +27,13 @@ function sameSecret(a: string, b: string): boolean {
 }
 
 /**
- * The secret from the request. Brevo sends it as Basic auth when the webhook URL is written as
- * https://brevo:SECRET@example.org/api/brevo-events (the user name does not matter), or as a bearer token
- * when the webhook is made through Brevo's API.
+ * The secret from the request: the last part of the path (https://example.org/api/brevo-events/SECRET, the
+ * form Brevo's webhook page accepts), or Basic auth (any user name), or a bearer token (webhook made through
+ * Brevo's API).
  */
 function secretFrom(req: Request): string {
+  const rest = new URL(req.url).pathname.slice(BREVO_EVENTS_PATH.length + 1).replace(/\/+$/, '');
+  if (rest) return rest;
   const auth = req.headers.get('Authorization') ?? '';
   const bearer = auth.match(/^Bearer\s+(\S+)$/i);
   if (bearer) return bearer[1]!;
