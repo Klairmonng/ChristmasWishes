@@ -250,6 +250,9 @@ The data (children, offers, settings) stays in Cloudflare when you put a new ver
 - **An email shows as sent, but the donor never got it:** "sent" means Brevo accepted it. Look for the
   address in Brevo under **Transactional**, **Logs**. To see bounces on the admin page, set up the webhook
   in Part 7 ("see on the admin page which emails bounced").
+- **A donor typed their email wrong:** call them for the right address. On the admin page, open **Claims**,
+  type it in the email field of their claim and choose **Save**. The links go out again to the new address,
+  and later emails go there too.
 - **Bounces do not show on the admin page:** check that the webhook URL in Brevo has the same secret as
   `BREVO_WEBHOOK_SECRET` at the end (after `/api/brevo-events/`), and that the secret has at least 16 characters.
 - **Emails fail with an error about an IP address:** Brevo blocks API keys used from addresses it does not

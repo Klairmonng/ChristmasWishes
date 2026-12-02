@@ -35,6 +35,9 @@ export type ValidationSettings = Pick<Settings, 'handoffModes' | 'pickupMunicipa
 const CHILD_CODE = /^[A-Z][A-Z0-9]{0,5}-\d{1,5}$/;
 const NAME = /^\p{L}[\p{L}\p{M}\s'’.-]*$/u;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/** The same check as the offer form, for an address already normalized. */
+export const isEmail = (value: string) => value.length <= 254 && EMAIL.test(value);
 const KEY = /^[A-Za-z0-9-]{8,64}$/;
 
 export const isChildCode = (v: unknown): v is string => typeof v === 'string' && CHILD_CODE.test(v);
