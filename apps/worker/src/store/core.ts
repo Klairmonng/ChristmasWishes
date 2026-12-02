@@ -91,6 +91,7 @@ export const AUDIT_EVENTS = [
   'child_added',
   'child_changed',
   'claim_status_by_admin',
+  'claim_email_by_admin',
   'email_text_changed',
   'message_retry',
   'data_exported',

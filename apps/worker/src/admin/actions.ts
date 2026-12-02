@@ -8,9 +8,11 @@ import {
   FORM_FIELDS,
   HANDOFF_MODES,
   isChildCode,
+  isEmail,
   isWaiting,
   LANGS,
   nextChildCode,
+  normalizeEmail,
   resolveSettings,
   type Category,
   type ClaimStatus,
@@ -155,13 +157,18 @@ export function applyAdminAction(core: StoreCore, path: string, form: URLSearchP
     const claim = repo.listClaims().find((c) => c.id === claimMatch[1]);
     if (claim) {
       const status = str('status') as ClaimStatus;
+      // A corrected donor address: the links go out again to it. Empty or invalid keeps the old one.
+      const email = normalizeEmail(str('email', 300));
+      const newEmail = !claim.anonymizedAt && isEmail(email) && email !== claim.email ? email : undefined;
       const patch = {
         ...(CLAIM_STATUSES.includes(status) ? { status } : {}),
         organizerNotes: str('organizerNotes').slice(0, 500),
-        ...(bool('resendLinks') ? { resendLinks: true } : {}),
+        ...(newEmail ? { email: newEmail } : {}),
+        ...(bool('resendLinks') || newEmail ? { resendLinks: true } : {}),
       };
       repo.updateClaim(claim.id, patch);
       if (patch.status && patch.status !== claim.status) audit('claim_status_by_admin', patch.status, claim.id);
+      if (newEmail) audit('claim_email_by_admin', 'donor email corrected, links sent again', claim.id);
       core.runJob();
     }
     return 'claims';

@@ -296,6 +296,7 @@ export function renderAdminPage(snap: AdminSnapshot, view: AdminView = { tab: 'c
           action(c.id),
           `<select name="status">${CLAIM_STATUSES.map((st) => `<option ${st === c.status ? 'selected' : ''}>${st}</option>`).join('')}</select>
 <label><input type="checkbox" name="resendLinks"> resend links</label>
+${c.anonymizedAt ? '' : `<input type="email" name="email" value="${esc(c.email)}" placeholder="donor email" maxlength="254" title="Correct the donor email; the links go out again to the new address">`}
 <input type="text" name="organizerNotes" placeholder="organizer notes" value="${esc(c.organizerNotes ?? '')}" maxlength="500">
 <button>Save</button>`,
           'row',
