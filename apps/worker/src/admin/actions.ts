@@ -21,6 +21,8 @@ import {
   type FormField,
   type HandoffMode,
   type Settings,
+  clampAge,
+  MIN_AGE,
 } from '@cw/core';
 import type { StoreCore } from '../store/core';
 
@@ -109,7 +111,7 @@ export function applyAdminAction(core: StoreCore, path: string, form: URLSearchP
         code,
         firstName: str('firstName'),
         firstNameLatin: str('firstNameLatin') || undefined,
-        age: Math.min(s.maxAge, num('age', 0)),
+        age: clampAge(num('age', MIN_AGE), s),
         category: CATEGORIES.includes(category) ? category : 'other',
         wish: { bg: str('wishBg'), mk: str('wishMk') || undefined, en: str('wishEn') || undefined },
         address: pickAddress(str('address'), s.childAddresses),
@@ -129,7 +131,7 @@ export function applyAdminAction(core: StoreCore, path: string, form: URLSearchP
       repo.updateChild(child.code, {
         firstName: str('firstName') || child.firstName,
         firstNameLatin: str('firstNameLatin') || undefined,
-        age: Math.min(repo.getSettings().maxAge, num('age', child.age)),
+        age: clampAge(num('age', child.age), repo.getSettings()),
         category: CATEGORIES.includes(cat) ? cat : child.category,
         wish: { bg: str('wishBg') || child.wish.bg, mk: str('wishMk') || undefined, en: str('wishEn') || undefined },
         address: pickAddress(str('address'), repo.getSettings().childAddresses, child.address),

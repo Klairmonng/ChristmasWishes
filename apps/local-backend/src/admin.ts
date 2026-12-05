@@ -30,6 +30,9 @@ import {
   type EmailKind,
   type Lang,
   type Settings,
+  MAX_AGE_LIMIT,
+  MIN_AGE,
+  clampAge,
 } from '@cw/core';
 import type { FileStore } from './store';
 
@@ -252,7 +255,7 @@ export function renderAdmin(store: FileStore, deps: Deps, view: AdminView = { ta
 <label>Time to press the email link (hours)<input type="number" min="1" name="confirmWindowHours" value="${s.confirmWindowHours}"></label>
 <label><span><input type="checkbox" name="organizerApproval" ${s.organizerApproval ? 'checked' : ''}> Organizers approve each offer</span><span class="muted">Several people can offer for one child. The queue shows who offered first.</span></label>
 <label>Child code prefix<input type="text" name="childCodePrefix" value="${esc(s.childCodePrefix)}" maxlength="6" pattern="[A-Za-z][A-Za-z0-9]{0,5}"><span class="muted">New children get ${esc(s.childCodePrefix)}-001, ${esc(s.childCodePrefix)}-002 and so on. Existing codes stay.</span></label>
-<label>Highest age<input type="number" min="1" max="120" name="maxAge" value="${maxAge}"><span class="muted">Highest age you can enter for a child.</span></label>
+<label>Highest age<input type="number" min="${MIN_AGE}" max="${MAX_AGE_LIMIT}" name="maxAge" value="${maxAge}"><span class="muted">Highest age you can enter for a child.</span></label>
 <label>Reminder days before deadline<input type="number" min="0" name="reminderDaysBeforeDeadline" value="${s.reminderDaysBeforeDeadline}"></label>
 <label>Handoff modes<span class="row">${HANDOFF_MODES.map((m) => `<span><input type="checkbox" name="handoffModes" value="${m}" ${s.handoffModes.includes(m) ? 'checked' : ''}> ${m}</span>`).join('')}</span></label>
 <label><span><input type="checkbox" name="smsEnabled" ${s.smsEnabled ? 'checked' : ''}> SMS enabled</span></label>
@@ -359,7 +362,7 @@ ${FORM_FIELDS.map((f) => `<label>${FIELD_LABELS[f]}<select name="field_${f}">${F
 <b>${esc(c.code)}</b>
 <input type="text" name="firstName" value="${esc(c.firstName)}" size="10">
 <input type="text" name="firstNameLatin" value="${esc(c.firstNameLatin ?? '')}" placeholder="latin (optional)" size="10">
-<input type="number" name="age" value="${c.age}" min="0" max="${maxAge}" style="width:4em">
+<input type="number" name="age" value="${c.age}" min="${MIN_AGE}" max="${maxAge}" style="width:4em">
 <select name="category">${CATEGORIES.map((k) => `<option ${k === c.category ? 'selected' : ''}>${k}</option>`).join('')}</select>
 <input type="text" name="wishBg" value="${esc(c.wish.bg)}" size="28">
 <input type="text" name="wishMk" value="${esc(c.wish.mk ?? '')}" placeholder="MK" size="22">
@@ -377,7 +380,7 @@ ${FORM_FIELDS.map((f) => `<label>${FIELD_LABELS[f]}<select name="field_${f}">${F
 <label>Code<input type="text" name="code" placeholder="${esc(nextCode)}" size="10"><span class="muted">Leave empty to use ${esc(nextCode)}</span></label>
 <label>First name<input type="text" name="firstName" required></label>
 <label>First name in Latin (optional)<input type="text" name="firstNameLatin"></label>
-<label>Age<input type="number" name="age" min="0" max="${maxAge}" required></label>
+<label>Age<input type="number" name="age" min="${MIN_AGE}" max="${maxAge}" required></label>
 <label>Gift type<select name="category" required><option value="">Choose…</option>${CATEGORIES.map((k) => `<option>${k}</option>`).join('')}</select></label>
 <label>Wish (BG)<input type="text" name="wishBg" required></label>
 <label>Wish (MK)<input type="text" name="wishMk"></label>
@@ -531,7 +534,7 @@ export function handleAdminPost(store: FileStore, deps: Deps, path: string, form
         code,
         firstName: str('firstName'),
         firstNameLatin: str('firstNameLatin') || undefined,
-        age: Math.min(resolveSettings(d.settings).maxAge, num('age', 0)),
+        age: clampAge(num('age', MIN_AGE), resolveSettings(d.settings)),
         category: CATEGORIES.includes(category) ? category : 'other',
         wish: { bg: str('wishBg'), mk: str('wishMk') || undefined, en: str('wishEn') || undefined },
         address: pickAddress(str('address'), d.settings.childAddresses),
@@ -549,7 +552,7 @@ export function handleAdminPost(store: FileStore, deps: Deps, path: string, form
     if (child) {
       child.firstName = str('firstName') || child.firstName;
       child.firstNameLatin = str('firstNameLatin') || undefined;
-      child.age = Math.min(resolveSettings(d.settings).maxAge, num('age', child.age));
+      child.age = clampAge(num('age', child.age), resolveSettings(d.settings));
       const cat = str('category') as Category;
       if (CATEGORIES.includes(cat)) child.category = cat;
       child.wish = { bg: str('wishBg') || child.wish.bg, mk: str('wishMk') || undefined, en: str('wishEn') || undefined };

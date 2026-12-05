@@ -27,6 +27,8 @@ export const DEFAULT_FIELDS: FormFields = {
   notes: 'optional',
 };
 
+/** Lowest age organizers can enter for a child. Fixed, not a setting. */
+export const MIN_AGE = 1;
 /** Highest age organizers can enter for a child, unless the maxAge setting says otherwise. */
 export const DEFAULT_MAX_AGE = 18;
 /** Upper bound for the maxAge setting, so a typo can't allow absurd ages. */
@@ -88,7 +90,7 @@ export function resolveSettings(raw: Partial<Settings>): Settings {
     emailTexts: emailTexts(raw.emailTexts),
     childCodePrefix: isCodePrefix(prefix) ? prefix : DEFAULT_SETTINGS.childCodePrefix,
     maxClaimsPerDonor: Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 0,
-    maxAge: Number.isFinite(maxAge) && maxAge >= 1 ? Math.min(MAX_AGE_LIMIT, Math.floor(maxAge)) : DEFAULT_MAX_AGE,
+    maxAge: Number.isFinite(maxAge) && maxAge >= MIN_AGE ? Math.min(MAX_AGE_LIMIT, Math.floor(maxAge)) : DEFAULT_MAX_AGE,
   };
 }
 
@@ -135,6 +137,10 @@ function emailTexts(value: unknown): Record<string, EmailText> {
   }
   return out;
 }
+
+/** A typed age as a whole number between MIN_AGE and the maxAge setting. */
+export const clampAge = (age: number, s: Pick<Settings, 'maxAge'>) =>
+  Math.max(MIN_AGE, Math.min(s.maxAge, Math.floor(Number.isFinite(age) ? age : MIN_AGE)));
 
 /** Email confirmation only works when the form asks for an email. */
 export const emailConfirmationOn = (s: Settings) => s.emailConfirmation && s.fields.email !== 'off';

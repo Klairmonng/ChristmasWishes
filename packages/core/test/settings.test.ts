@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  clampAge,
   createClaim,
+  MIN_AGE,
   DEFAULT_FIELDS,
   DEFAULT_SETTINGS,
   listChildren,
@@ -36,6 +38,16 @@ describe('max age setting', () => {
     expect(resolveSettings({ maxAge: 999 }).maxAge).toBe(120);
     expect(resolveSettings({ maxAge: 0 }).maxAge).toBe(18);
     expect(resolveSettings({ maxAge: 'abc' } as unknown as Partial<Settings>).maxAge).toBe(18);
+  });
+
+  it('keeps a typed age between MIN_AGE and maxAge', () => {
+    const s = { maxAge: 18 };
+    expect(MIN_AGE).toBe(1);
+    expect(clampAge(0, s)).toBe(1);
+    expect(clampAge(-5, s)).toBe(1);
+    expect(clampAge(7.9, s)).toBe(7);
+    expect(clampAge(40, s)).toBe(18);
+    expect(clampAge(Number.NaN, s)).toBe(1);
   });
 });
 
