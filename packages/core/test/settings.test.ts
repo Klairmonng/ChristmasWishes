@@ -37,6 +37,8 @@ describe('max age setting', () => {
     expect(resolveSettings({ maxAge: 65.7 }).maxAge).toBe(65);
     expect(resolveSettings({ maxAge: 999 }).maxAge).toBe(120);
     expect(resolveSettings({ maxAge: 0 }).maxAge).toBe(18);
+    expect(resolveSettings({ maxAge: -5 }).maxAge).toBe(18);
+    expect(resolveSettings({ maxAge: -0.5 }).maxAge).toBe(18);
     expect(resolveSettings({ maxAge: 'abc' } as unknown as Partial<Settings>).maxAge).toBe(18);
   });
 
@@ -45,6 +47,8 @@ describe('max age setting', () => {
     expect(MIN_AGE).toBe(1);
     expect(clampAge(0, s)).toBe(1);
     expect(clampAge(-5, s)).toBe(1);
+    expect(clampAge(-0.5, s)).toBe(1);
+    expect(clampAge(-Infinity, s)).toBe(1);
     expect(clampAge(7.9, s)).toBe(7);
     expect(clampAge(40, s)).toBe(18);
     expect(clampAge(Number.NaN, s)).toBe(1);

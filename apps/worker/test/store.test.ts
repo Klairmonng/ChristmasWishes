@@ -128,6 +128,25 @@ describe('admin actions', () => {
     expect(added.wish.bg.length).toBe(500);
   });
 
+  it('never stores a negative age or highest age', () => {
+    const { core } = newCore();
+    const add = (age: string) => {
+      applyAdminAction(core, '/admin/children', new URLSearchParams({ firstName: 'Ана', wishBg: 'Кукла', age, category: 'toy' }), 'org@example.org');
+      return core.repo.listChildren().at(-1)!;
+    };
+    expect(add('-3').age).toBe(1);
+    expect(add('-0.5').age).toBe(1);
+    const child = add('7');
+    const edit = (age: string) =>
+      applyAdminAction(core, `/admin/children/${child.code}`, new URLSearchParams({ firstName: 'Ана', wishBg: 'Кукла', age, category: 'toy' }), 'org@example.org');
+    edit('-4');
+    expect(core.repo.listChildren().find((c) => c.code === child.code)!.age).toBe(7);
+
+    const maxBefore = core.repo.getSettings().maxAge;
+    applyAdminAction(core, '/admin/settings', new URLSearchParams({ maxAge: '-10' }), 'org@example.org');
+    expect(core.repo.getSettings().maxAge).toBe(maxBefore);
+  });
+
   it('does nothing for unknown claims, children or paths', () => {
     const { core } = newCore();
     const before = JSON.stringify([core.repo.listChildren(), core.repo.listClaims(), core.repo.getSettings()]);
