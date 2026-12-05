@@ -124,6 +124,8 @@ export interface Settings {
   fields: FormFields;
   /** Prefix for new child codes, e.g. CW gives CW-001, CW-002, ... */
   childCodePrefix: string;
+  /** Highest age organizers can enter for a child (participants may be young people or adults too). */
+  maxAge: number;
   reminderDaysBeforeDeadline: number;
   handoffModes: HandoffMode[];
   pickupMunicipalities: string[];

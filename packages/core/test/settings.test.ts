@@ -29,6 +29,16 @@ describe('resolveSettings', () => {
   });
 });
 
+describe('max age setting', () => {
+  it('defaults to 18 and keeps a sensible whole number', () => {
+    expect(resolveSettings({}).maxAge).toBe(18);
+    expect(resolveSettings({ maxAge: 65.7 }).maxAge).toBe(65);
+    expect(resolveSettings({ maxAge: 999 }).maxAge).toBe(120);
+    expect(resolveSettings({ maxAge: 0 }).maxAge).toBe(18);
+    expect(resolveSettings({ maxAge: 'abc' } as unknown as Partial<Settings>).maxAge).toBe(18);
+  });
+});
+
 describe('budget hint and address list settings', () => {
   it('turns an old budget value into the sentences donors saw before', () => {
     const s = resolveSettings({ giftBudgetHint: '€20–30' } as unknown as Partial<Settings>);

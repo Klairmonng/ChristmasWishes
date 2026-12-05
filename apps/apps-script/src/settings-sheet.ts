@@ -36,6 +36,7 @@ export const SETTING_KEYS: readonly (readonly [key: string, kind: Kind, note: st
   ['organizer_approval', 'bool', 'Организаторите одобряват всяко предложение: status = confirmed в Claims.'],
   ...FORM_FIELDS.map((f) => [FIELD_KEYS[f], 'mode', 'required / optional / off'] as const),
   ['child_code_prefix', 'text', 'Начало на кода за нови деца, напр. CW дава CW-001. 1–6 латински букви или цифри.'],
+  ['max_age', 'int', 'Най-голямата възраст, която може да се въведе за участник.'],
   ['reminder_days_before_deadline', 'int', 'Колко дни преди крайния срок пращаме напомняне.'],
   ['handoff_modes', 'list', 'pickup, dropoff, courier (разделени със запетая).'],
   ['pickup_municipalities', 'list', 'Общини за взимане на подаръци, разделени със запетая.'],
@@ -110,6 +111,7 @@ export function parseSettings(rows: SettingRow[]): Partial<Settings> {
   if (Object.keys(fields).length) out.fields = fields as FormFields;
 
   if (has('child_code_prefix')) out.childCodePrefix = text('child_code_prefix');
+  int('max_age', (v) => (out.maxAge = v));
   int('reminder_days_before_deadline', (v) => (out.reminderDaysBeforeDeadline = v));
 
   const modes = items('handoff_modes', /[\n,;]/)
@@ -154,6 +156,7 @@ export function settingsCells(s: Partial<Settings>): Map<string, unknown> {
   put('organizer_approval', s.organizerApproval);
   if (s.fields) for (const f of FORM_FIELDS) put(FIELD_KEYS[f], s.fields[f]);
   put('child_code_prefix', s.childCodePrefix);
+  put('max_age', s.maxAge);
   put('reminder_days_before_deadline', s.reminderDaysBeforeDeadline);
   put('handoff_modes', s.handoffModes?.join(', '));
   put('pickup_municipalities', s.pickupMunicipalities?.join(', '));

@@ -27,6 +27,11 @@ export const DEFAULT_FIELDS: FormFields = {
   notes: 'optional',
 };
 
+/** Highest age organizers can enter for a child, unless the maxAge setting says otherwise. */
+export const DEFAULT_MAX_AGE = 18;
+/** Upper bound for the maxAge setting, so a typo can't allow absurd ages. */
+export const MAX_AGE_LIMIT = 120;
+
 export const DEFAULT_SETTINGS: Settings = {
   campaignOpen: true,
   deadline: '2026-12-15',
@@ -37,6 +42,7 @@ export const DEFAULT_SETTINGS: Settings = {
   organizerApproval: true,
   fields: DEFAULT_FIELDS,
   childCodePrefix: 'CW',
+  maxAge: DEFAULT_MAX_AGE,
   reminderDaysBeforeDeadline: 3,
   handoffModes: ['pickup'],
   pickupMunicipalities: BLAGOEVGRAD_MUNICIPALITIES,
@@ -53,7 +59,7 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 /** Privacy notice version recorded with each consent. Bump when the notice text changes. */
-export const CONSENT_VERSION = '2026-11-26';
+export const CONSENT_VERSION = '2026-12-05';
 
 const CODE_PREFIX = /^[A-Z][A-Z0-9]{0,5}$/;
 export const isCodePrefix = (v: unknown): v is string => typeof v === 'string' && CODE_PREFIX.test(v);
@@ -73,6 +79,7 @@ export function resolveSettings(raw: Partial<Settings>): Settings {
   if (fields.phone === 'off' && fields.email === 'off') fields.phone = 'required';
   const prefix = String(s.childCodePrefix ?? '').trim().toUpperCase();
   const limit = Number(s.maxClaimsPerDonor);
+  const maxAge = Number(s.maxAge);
   return {
     ...s,
     fields,
@@ -81,6 +88,7 @@ export function resolveSettings(raw: Partial<Settings>): Settings {
     emailTexts: emailTexts(raw.emailTexts),
     childCodePrefix: isCodePrefix(prefix) ? prefix : DEFAULT_SETTINGS.childCodePrefix,
     maxClaimsPerDonor: Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 0,
+    maxAge: Number.isFinite(maxAge) && maxAge >= 1 ? Math.min(MAX_AGE_LIMIT, Math.floor(maxAge)) : DEFAULT_MAX_AGE,
   };
 }
 

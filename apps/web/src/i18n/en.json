@@ -21,14 +21,14 @@
     "skip": "Skip to content"
   },
   "footer": {
-    "tagline": "A volunteer campaign for children in the Blagoevgrad region.",
+    "tagline": "A volunteer campaign for children, young people and adults from social services and specialized centers in the city of Blagoevgrad.",
     "contact": "Contact",
     "neverMoney": "We never ask for money or card details."
   },
   "home": {
-    "kicker": "Christmas campaign · Blagoevgrad region",
+    "kicker": "Christmas campaign · city of Blagoevgrad",
     "title": "Make a Christmas wish come true",
-    "lead": "Children from the Blagoevgrad region wrote down what they wish for this Christmas. Pick a wish and buy the gift; our volunteers will collect it from you and bring it to the child.",
+    "lead": "Behind every wish is a child, young person or adult from the city of Blagoevgrad. Pick a wish and help a Christmas dream come true, and our volunteers will make sure the gift reaches the person it is for.",
     "cta": "See the wishes",
     "progress": "{taken} of {total} wishes already have a donor",
     "progressDelivered": "{delivered} gifts are already with the children",
@@ -312,7 +312,7 @@
       },
       {
         "h": "Children's data",
-        "p": "For the children we publish only a first name, age and wish, with a parent's or guardian's permission. We never publish surnames, photos, addresses or names of institutions. A child's home address is kept only in our internal list, so we can deliver the gift, and is deleted with the rest of the data."
+        "p": "For participants we publish only a first name, age and wish. This information comes from the social services and organizations taking part in the initiative and is limited to what is needed to run it. We do not publish surnames, photos, addresses, whereabouts or any other details that could directly identify the child. The information needed to coordinate and hand over the gifts is kept only by the organizers and is not public. The data is used only for the initiative and is removed after it ends."
       }
     ]
   },
