@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  clampAge,
   createClaim,
+  MIN_AGE,
   DEFAULT_FIELDS,
   DEFAULT_SETTINGS,
   listChildren,
@@ -26,6 +28,30 @@ describe('resolveSettings', () => {
     expect(s.childCodePrefix).toBe('CW');
     expect(resolveSettings({ childCodePrefix: ' bl ' }).childCodePrefix).toBe('BL');
     expect(resolveSettings({ fields: { phone: 'maybe' } as unknown as FormFields }).fields.phone).toBe('required');
+  });
+});
+
+describe('max age setting', () => {
+  it('defaults to 18 and keeps a sensible whole number', () => {
+    expect(resolveSettings({}).maxAge).toBe(18);
+    expect(resolveSettings({ maxAge: 65.7 }).maxAge).toBe(65);
+    expect(resolveSettings({ maxAge: 999 }).maxAge).toBe(120);
+    expect(resolveSettings({ maxAge: 0 }).maxAge).toBe(18);
+    expect(resolveSettings({ maxAge: -5 }).maxAge).toBe(18);
+    expect(resolveSettings({ maxAge: -0.5 }).maxAge).toBe(18);
+    expect(resolveSettings({ maxAge: 'abc' } as unknown as Partial<Settings>).maxAge).toBe(18);
+  });
+
+  it('keeps a typed age between MIN_AGE and maxAge', () => {
+    const s = { maxAge: 18 };
+    expect(MIN_AGE).toBe(1);
+    expect(clampAge(0, s)).toBe(1);
+    expect(clampAge(-5, s)).toBe(1);
+    expect(clampAge(-0.5, s)).toBe(1);
+    expect(clampAge(-Infinity, s)).toBe(1);
+    expect(clampAge(7.9, s)).toBe(7);
+    expect(clampAge(40, s)).toBe(18);
+    expect(clampAge(Number.NaN, s)).toBe(1);
   });
 });
 

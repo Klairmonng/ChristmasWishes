@@ -22,6 +22,8 @@ import {
   type PlaceholderInfo,
   type PlaceholderKey,
   type Settings,
+  MAX_AGE_LIMIT,
+  MIN_AGE,
 } from '@cw/core';
 import { LOG_LIMIT, LOG_VIEWS, type AdminSnapshot, type LogView } from '../store/core';
 import type { BounceEvent, EmailEvent } from '../store/email-events';
@@ -145,6 +147,7 @@ ${check('emailConfirmation', 'Donors confirm with an email link', 'Off: no link 
 <label>Time to press the email link (hours)<input type="number" min="1" name="confirmWindowHours" value="${s.confirmWindowHours}"></label>
 ${check('organizerApproval', 'Organizers approve each offer', 'Several people can offer for one child. The queue shows who offered first.')}
 <label>Child code prefix<input type="text" name="childCodePrefix" value="${esc(s.childCodePrefix)}" maxlength="6" pattern="[A-Za-z][A-Za-z0-9]{0,5}"><span class="muted">New children get ${esc(s.childCodePrefix)}-001, ${esc(s.childCodePrefix)}-002 and so on. Existing codes stay.</span></label>
+<label>Highest age<input type="number" min="${MIN_AGE}" max="${MAX_AGE_LIMIT}" name="maxAge" value="${s.maxAge}"><span class="muted">Highest age you can enter for a child.</span></label>
 <label>Reminder days before deadline<input type="number" min="0" name="reminderDaysBeforeDeadline" value="${s.reminderDaysBeforeDeadline}"></label>
 <label>Handoff modes<span class="row">${HANDOFF_MODES.map((m) => `<span><input type="checkbox" name="handoffModes" value="${m}" ${s.handoffModes.includes(m) ? 'checked' : ''}> ${m}</span>`).join('')}</span></label>
 ${check('smsEnabled', 'SMS enabled')}
@@ -360,7 +363,7 @@ ${scrollTable('<th>Order</th><th>Offered at</th><th>Donor</th><th>Status</th><th
           `<b>${esc(c.code)}</b>
 <input type="text" name="firstName" value="${esc(c.firstName)}" size="10">
 <input type="text" name="firstNameLatin" value="${esc(c.firstNameLatin ?? '')}" placeholder="latin (optional)" size="10">
-<input type="number" name="age" value="${esc(c.age)}" min="0" max="18" class="w4">
+<input type="number" name="age" value="${esc(c.age)}" min="${MIN_AGE}" max="${s.maxAge}" class="w4">
 <select name="category">${CATEGORIES.map((k) => `<option ${k === c.category ? 'selected' : ''}>${k}</option>`).join('')}</select>
 <input type="text" name="wishBg" value="${esc(c.wish.bg)}" size="28">
 <input type="text" name="wishMk" value="${esc(c.wish.mk ?? '')}" placeholder="MK" size="22">
@@ -385,7 +388,7 @@ ${form(
 <label>Code<input type="text" name="code" placeholder="${esc(snap.nextCode)}" size="10"><span class="muted">Leave empty to use ${esc(snap.nextCode)}</span></label>
 <label>First name<input type="text" name="firstName" required></label>
 <label>First name in Latin (optional)<input type="text" name="firstNameLatin"></label>
-<label>Age<input type="number" name="age" min="0" max="18" required></label>
+<label>Age<input type="number" name="age" min="${MIN_AGE}" max="${s.maxAge}" required></label>
 <label>Gift type<select name="category" required><option value="">Choose…</option>${CATEGORIES.map((k) => `<option>${k}</option>`).join('')}</select></label>
 <label>Wish (BG)<input type="text" name="wishBg" required></label>
 <label>Wish (MK)<input type="text" name="wishMk"></label>
